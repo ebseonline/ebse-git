@@ -1,3 +1,4 @@
+from datetime import timedelta
 from pathlib import Path
 import os
 from dotenv import load_dotenv
@@ -7,6 +8,25 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(BASE_DIR / ".env")
 
+
+# Empty environment variables count as "not set" and fall back to the default.
+
+def env_str(name, default=""):
+    return os.getenv(name) or default
+
+
+def env_list(name, default=""):
+    return [item.strip() for item in env_str(name, default).split(",") if item.strip()]
+
+
+def env_int(name, default):
+    return int(env_str(name, str(default)))
+
+
+def env_bool(name, default=False):
+    return env_str(name, str(default)).lower() == "true"
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
@@ -14,9 +34,14 @@ load_dotenv(BASE_DIR / ".env")
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv("DJANGO_DEBUG", "False").lower() == "true"
+DEBUG = env_bool("DJANGO_DEBUG")
 
-ALLOWED_HOSTS = ["*"]
+# Comma-separated host names. Defaults to "*" so existing deployments keep working;
+# set it explicitly per environment (e.g. "ebse-api.onrender.com").
+ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "*")
+
+# Base URL of the React app; used to build links in emails (verify email, reset password).
+FRONTEND_URL = env_str("FRONTEND_URL", "http://localhost:5173").rstrip("/")
 
 
 # Application definition
@@ -31,13 +56,19 @@ INSTALLED_APPS = [
 
     # Third-party apps
     "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",
+    "corsheaders",
+    "drf_spectacular",
 
     #ebse apps
     "apps.users",
     "apps.core",
+    "apps.creators",
 ]
 
 MIDDLEWARE = [
+    # Must stay above any middleware that can return a response (WhiteNoise, CommonMiddleware).
+    "corsheaders.middleware.CorsMiddleware",
     'django.middleware.security.SecurityMiddleware',
     "whitenoise.middleware.WhiteNoiseMiddleware",
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -83,7 +114,15 @@ DATABASES = {
 }
 
 
-# Password validation super admin password - ebseonline@admin123
+# Authentication
+
+AUTH_USER_MODEL = "users.User"
+
+AUTHENTICATION_BACKENDS = [
+    "apps.users.backends.UsernameOrEmailBackend",
+]
+
+# Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -100,6 +139,12 @@ AUTH_PASSWORD_VALIDATORS = [
         'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
     },
 ]
+
+# Seconds a password reset link stays valid.
+PASSWORD_RESET_TIMEOUT = env_int("PASSWORD_RESET_TIMEOUT", 60 * 60)
+
+# Seconds an email verification link stays valid.
+EMAIL_VERIFICATION_TIMEOUT = env_int("EMAIL_VERIFICATION_TIMEOUT", 3 * 24 * 60 * 60)
 
 
 # Internationalization
@@ -123,19 +168,117 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
+# Console backend by default: emails (incl. verification/reset links) are printed to the logs.
 
 MAILERS = {
     'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        'BACKEND': env_str("DJANGO_EMAIL_BACKEND", "apps.core.mail.ReadableConsoleEmailBackend"),
     },
 }
-AUTH_USER_MODEL = "users.User"
+DEFAULT_FROM_EMAIL = env_str("DEFAULT_FROM_EMAIL", "EBSE <no-reply@localhost>")
+
+
+# CORS
+# Comma-separated list of frontend origins allowed to call the API,
+# e.g. "https://ebse-staging.vercel.app". Local Vite origins are added in DEBUG.
+
+CORS_ALLOWED_ORIGINS = env_list("DJANGO_CORS_ALLOWED_ORIGINS")
+
+if DEBUG:
+    CORS_ALLOWED_ORIGINS += [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
+
+CORS_URLS_REGEX = r"^/api/.*$"
+
+
+# Security (HTTPS-aware when DEBUG is off)
+
+CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
+
+if not DEBUG:
+    # Render terminates TLS at its proxy and forwards the original scheme in this header.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # Opt-in: the platform already redirects to HTTPS, and internal health checks use plain HTTP.
+    SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT")
+    # Opt-in: enable once the final domain is settled (HSTS is cached by browsers).
+    SECURE_HSTS_SECONDS = env_int("DJANGO_SECURE_HSTS_SECONDS", 0)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool("DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS")
+    SECURE_HSTS_PRELOAD = False
+
+
+# Django REST Framework
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework.authentication.SessionAuthentication",
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.AllowAny",
+        "rest_framework.permissions.IsAuthenticated",
     ],
+    "EXCEPTION_HANDLER": "apps.core.exceptions.api_exception_handler",
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_THROTTLE_RATES": {
+        "login": "10/min",
+        "token_refresh": "30/min",
+        "register": "5/hour",
+        "password_reset": "5/hour",
+        "password_change": "10/hour",
+        "email_verify": "20/hour",
+        "email_resend": "3/hour",
+    },
+    # Number of trusted proxies in front of the app (Render: 1); used to read the client IP.
+    "NUM_PROXIES": env_int("NUM_PROXIES", 0 if DEBUG else 1),
 }
+
+if DEBUG:
+    # Lets the browsable API be used after logging into the Django admin.
+    REST_FRAMEWORK["DEFAULT_AUTHENTICATION_CLASSES"].append(
+        "rest_framework.authentication.SessionAuthentication"
+    )
+
+
+# JWT (djangorestframework-simplejwt)
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=env_int("JWT_ACCESS_MINUTES", 15)),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=env_int("JWT_REFRESH_DAYS", 7)),
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
+    "UPDATE_LAST_LOGIN": True,
+    "SIGNING_KEY": os.getenv("DJANGO_JWT_SIGNING_KEY") or SECRET_KEY,
+    "AUTH_HEADER_TYPES": ("Bearer",),
+    "USER_ID_FIELD": "id",
+    "USER_ID_CLAIM": "user_id",
+}
+
+# Where the refresh token travels between API and browser: "body" (JSON) for now.
+# A "cookie" mode (HttpOnly) is planned once EBSE has its own domain; see apps/users/token_transport.py.
+AUTH_REFRESH_TRANSPORT = env_str("AUTH_REFRESH_TRANSPORT", "body")
+
+
+# API schema / docs (drf-spectacular)
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "EBSE API",
+    "DESCRIPTION": "Everyone Buys. Everyone Sells.",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "SERVE_PERMISSIONS": [
+        "rest_framework.permissions.AllowAny" if DEBUG else "rest_framework.permissions.IsAdminUser"
+    ],
+    # Lets staff open the docs in a browser after logging into the Django admin.
+    "SERVE_AUTHENTICATION": [
+        "rest_framework.authentication.SessionAuthentication",
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+    ],
+    "SCHEMA_PATH_PREFIX": r"/api/v1",
+}
+
+
+# Tests
+
+TEST_RUNNER = "apps.core.test_runner.EBSETestRunner"

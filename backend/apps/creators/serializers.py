@@ -1,0 +1,100 @@
+from decimal import Decimal, InvalidOperation
+
+from rest_framework import serializers
+
+from .models import CreatorProfile, round_coordinate
+
+
+class ApproxCoordinateField(serializers.DecimalField):
+    """Accepts any precision (e.g. browser geolocation) and rounds to ~100 m."""
+
+    def __init__(self, limit, **kwargs):
+        super().__init__(
+            max_digits=9,
+            decimal_places=6,
+            min_value=Decimal(-limit),
+            max_value=Decimal(limit),
+            coerce_to_string=False,
+            allow_null=True,
+            required=False,
+            **kwargs,
+        )
+
+    def to_internal_value(self, data):
+        try:
+            data = round_coordinate(data)
+        except (InvalidOperation, TypeError, ValueError):
+            self.fail("invalid")
+        return super().to_internal_value(data)
+
+
+class CreatorProfileSerializer(serializers.ModelSerializer):
+    """The creator's own profile (private fields included)."""
+
+    latitude = ApproxCoordinateField(limit=90)
+    longitude = ApproxCoordinateField(limit=180)
+    is_verified = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = CreatorProfile
+        fields = [
+            "id",
+            "slug",
+            "display_name",
+            "bio",
+            "area",
+            "city",
+            "pincode",
+            "latitude",
+            "longitude",
+            "service_radius_km",
+            "offers_pickup",
+            "offers_creator_delivery",
+            "offers_creator_travel",
+            "offers_courier",
+            "is_accepting_orders",
+            "approval_status",
+            "is_verified",
+            "review_note",
+            "submitted_at",
+            "reviewed_at",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "id",
+            "slug",
+            "approval_status",
+            "review_note",
+            "submitted_at",
+            "reviewed_at",
+            "created_at",
+            "updated_at",
+        ]
+        extra_kwargs = {
+            "display_name": {"allow_blank": False},
+        }
+
+
+class PublicCreatorProfileSerializer(serializers.ModelSerializer):
+    """What anyone can see. Never includes coordinates, contact details or the user account."""
+
+    is_verified = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = CreatorProfile
+        fields = [
+            "slug",
+            "display_name",
+            "bio",
+            "area",
+            "city",
+            "service_radius_km",
+            "offers_pickup",
+            "offers_creator_delivery",
+            "offers_creator_travel",
+            "offers_courier",
+            "is_accepting_orders",
+            "is_verified",
+        ]
+        read_only_fields = fields

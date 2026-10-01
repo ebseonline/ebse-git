@@ -1,0 +1,12 @@
+{% autoescape off %}Hi {{ user.first_name|default:user.username }},
+
+Welcome to EBSE - Everyone Buys. Everyone Sells.
+
+Please confirm your email address by opening this link:
+
+{{ link }}
+
+The link is valid for {{ valid_days }} day{{ valid_days|pluralize }}. If you didn't create an EBSE account, you can ignore this email.
+
+- The EBSE team
+{% endautoescape %}
