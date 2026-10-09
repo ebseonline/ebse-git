@@ -60,8 +60,11 @@ sophisticated recommendations, large advertising system, complex analytics.
 ## Approved product decisions
 
 - **Scope:** build the master-doc MVP as a custom Django/React app. Web only; mobile app later.
-- **Launch city:** not finalised. **Categories:** parent/child tree in the data model; simple UI.
-  Initial proposed set is in `docs/` and still needs approval before seeding.
+- **Launch city:** not finalised. **Categories:** two-level tree. The approved list (2026-10-09)
+  lives in `backend/apps/catalog/category_seed.py` and is loaded with `seed_categories`; it
+  includes the owner-approved additions Electrical, Plumbing, Furniture Work (under "Repairs &
+  Home Services") and App Development (under "Software & Websites"). The six launch categories
+  are featured; the home page shows the first four plus "Explore more".
 - **Accounts:** one `User` account. Every user is a Customer. "Become a Creator" creates a
   `CreatorProfile` linked to the same user. No separate buyer/seller account systems.
 - **Auth:** username **or** email + password (single `identifier` login field; both unique,
@@ -79,6 +82,18 @@ sophisticated recommendations, large advertising system, complex analytics.
   approved. No government-ID/KYC yet.
 - **Listings:** documented types are the model. Customisation is a capability/option of a
   product, not a separate product copy. Keep extensible.
+- **Listings (decided 2026-10-09):** only approved creators create/publish; published listings go
+  live immediately; staff can remove one with a recorded reason; a suspended creator's listings
+  are hidden (not changed) and return on reinstatement. Products need ≥1 photo to publish,
+  services don't. Services use a starting price + pricing unit, optional years of experience, and
+  may be "Online / remote". No product condition (new/used). No free-form price negotiation or
+  counter-offers: structured quotations come later.
+- **Not built yet, and never shown as working:** chat/messaging, Buy/Contact/Quote actions,
+  notifications, "top sellers"/ratings. "I Need…" is an explanatory page only. Home shows
+  "Newly added" (staff-featured first) and "Verified creators" instead of popularity claims.
+- **Location (customers):** browser "near me" (with permission, rounded to ~1 km, kept in the
+  browser) or a city picked from cities that have listings. Courier and online listings count as
+  available everywhere. No maps API.
 - **Cart/orders:** cart + multi-item orders; architecture must allow items from multiple creators.
   Flag payment/settlement complexity of multi-creator checkout before building payments.
 - **Pricing:** service pricing supports fixed plus units (hourly/per-day) only where required.
@@ -117,10 +132,14 @@ sophisticated recommendations, large advertising system, complex analytics.
     by username or email (`backends.py`), JWT (simplejwt + blacklist), email verification,
     password reset, `token_transport.py`.
   - `creators`: `CreatorProfile` + approval lifecycle in `services.py`, admin actions.
+  - `catalog`: `Category`, `Listing` + `ProductDetails`/`ServiceDetails`, `ListingImage`;
+    rules in `services.py`, public queries (visibility, search, filters, distance) in
+    `selectors.py`, upload processing in `images.py`.
 - Business rules live in each app's `services.py`; views and the admin call them.
 - **Frontend:** React + TypeScript + Vite, React Router, Axios (`frontend/`). Structure:
   `src/components`, `src/layouts`, `src/pages`, `src/services`, `src/hooks`, `src/types`,
-  `src/context` (auth), `src/test`. Only `services/tokenStorage.ts` may touch token storage.
+  `src/context` (auth, place), `src/styles`, `src/test`. Only `services/tokenStorage.ts` may
+  touch token storage. Lists load through `hooks/useAsync`; Explore keeps filters in the URL.
   Tests: Vitest + Testing Library.
 - **API:** REST under `/api/v1/`. Health check: `GET /api/v1/health/`. OpenAPI docs at
   `/api/v1/docs/` (open in DEBUG, staff-only otherwise). Errors are
@@ -149,7 +168,10 @@ sophisticated recommendations, large advertising system, complex analytics.
 - Never commit `.env`, credentials, passwords, or keys — including in code comments. Never print
   secret values in output.
 - `backend/staticfiles/` is build output (gitignored). Deploys must run
-  `python manage.py collectstatic --noinput`.
+  `python manage.py collectstatic --noinput` (done by `backend/build.sh`).
+- Uploaded images: `MEDIA_STORAGE=local` (dev, `backend/media/`, gitignored) or `s3`
+  (staging/production, Supabase Storage). Tests use in-memory storage.
+- Staging setup, env vars and the deployment checklist: `docs/deployment/staging.md`.
 
 ## Development workflow
 
@@ -172,6 +194,7 @@ venv/Scripts/python.exe manage.py test --noinput   # uses local Postgres test DB
 venv/Scripts/python.exe manage.py makemigrations --check --dry-run
 venv/Scripts/python.exe manage.py migrate
 venv/Scripts/python.exe manage.py check_user_uniqueness   # read-only, before migrating an existing DB
+venv/Scripts/python.exe manage.py seed_categories --dry-run   # then without --dry-run; idempotent
 venv/Scripts/python.exe manage.py spectacular --validate --fail-on-warn > /dev/null
 
 # frontend (from frontend/)

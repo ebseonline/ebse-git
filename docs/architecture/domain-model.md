@@ -1,7 +1,10 @@
 # EBSE — Domain Model & API Architecture (MVP)
 
-Status: **DRAFT — awaiting owner review.** Nothing here is implemented except `users.User` and
-the health check.
+Status: phases 1–5 (accounts, creator profile, categories, listings, search/location) are
+**implemented**; see `docs/plans/accounts-and-roles.md` and the code. Later phases are still a
+draft. As built, `catalog` differs from the sketch below in two ways: type-specific fields live in
+`ProductDetails` / `ServiceDetails` (one-to-one with `Listing`), and creators have no direct
+category link (their categories are those of their listings).
 
 Source: EBSE Startup Master Document (§ numbers below refer to it) + approved decisions in
 `CLAUDE.md`. Items marked **⚠ Decision needed** are not defined by the master document and must
@@ -215,7 +218,16 @@ These don't block phase 1, but each must be answered before its phase starts.
    payment provider handles settlement?
 8. **Proposed categories** — see §8; needs approval before seeding.
 
-## 8. Proposed initial categories (needs approval — NOT seeded)
+## 8. Categories — APPROVED 2026-10-09
+
+> The approved, authoritative list is `backend/apps/catalog/category_seed.py` (loaded with
+> `manage.py seed_categories`). It is the proposal below plus the owner-approved additions:
+> Electrical, Plumbing and Furniture Work under "Repairs & Home Services" (renamed from
+> "Repairs"), and App Development under "Software & Websites" (renamed from "Websites & Coding").
+> Makeup and Mehndi are separate top-level categories. The text below is kept as the record of
+> where each category comes from in the master document.
+
+### Original proposal
 
 Only categories named in the master document are included. Two levels: top-level category →
 optional subcategories. `kind` says whether a category takes product listings, service listings
