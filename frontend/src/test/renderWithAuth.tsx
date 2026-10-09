@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { vi } from 'vitest'
 
 import { AuthContext, type AuthContextValue } from '../context/authContext'
+import { PlaceContext, type Place, type PlaceContextValue } from '../context/placeContext'
 import type { User } from '../types/auth'
 
 export function makeUser(overrides: Partial<User> = {}): User {
@@ -39,21 +40,32 @@ export function makeAuth(overrides: Partial<AuthContextValue> = {}): AuthContext
   }
 }
 
+export function makePlace(place: Place = { mode: 'anywhere' }): PlaceContextValue {
+  return { place, setCity: vi.fn(), locateMe: vi.fn(), clear: vi.fn() }
+}
+
 /** Shows the current location so tests can assert redirects. */
 export function LocationProbe() {
   const location = useLocation()
   return <div data-testid="location">{`${location.pathname}${location.search}`}</div>
 }
 
-export function renderAt(path: string, routes: ReactElement, auth: AuthContextValue) {
+export function renderAt(
+  path: string,
+  routes: ReactElement,
+  auth: AuthContextValue = makeAuth(),
+  place: PlaceContextValue = makePlace(),
+) {
   return render(
     <AuthContext.Provider value={auth}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          {routes}
-          <Route path="*" element={<LocationProbe />} />
-        </Routes>
-      </MemoryRouter>
+      <PlaceContext.Provider value={place}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            {routes}
+            <Route path="*" element={<LocationProbe />} />
+          </Routes>
+        </MemoryRouter>
+      </PlaceContext.Provider>
     </AuthContext.Provider>,
   )
 }

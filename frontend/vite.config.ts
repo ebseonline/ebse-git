@@ -10,5 +10,8 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     css: false,
     restoreMocks: true,
+    // Each test file gets its own jsdom; starting many at once can time out on modest machines.
+    maxWorkers: 2,
+    testTimeout: 20000,
   },
 })

@@ -10,10 +10,26 @@ export interface ApiError {
   status: number | null
 }
 
+type ErrorValue = string | string[] | { [field: string]: ErrorValue }
+
 interface ApiErrorBody {
   code?: string
   detail?: string
-  errors?: Record<string, string[] | string>
+  errors?: Record<string, ErrorValue>
+}
+
+/** Nested errors (e.g. {"product": {"quantity": [...]}}) become "product.quantity". */
+function collect(errors: Record<string, ErrorValue>, prefix: string, into: Record<string, string>) {
+  for (const [field, value] of Object.entries(errors)) {
+    const name = prefix ? `${prefix}.${field}` : field
+    if (typeof value === 'string') {
+      into[name] = value
+    } else if (Array.isArray(value)) {
+      if (typeof value[0] === 'string') into[name] = value[0]
+    } else if (value && typeof value === 'object') {
+      collect(value, name, into)
+    }
+  }
 }
 
 const NETWORK_MESSAGE = "Can't reach EBSE. Check your connection and try again."
@@ -32,14 +48,10 @@ export function parseApiError(error: unknown): ApiError {
   const fieldErrors: Record<string, string> = {}
   let message = body.detail || GENERIC_MESSAGE
 
-  for (const [field, messages] of Object.entries(body.errors ?? {})) {
-    const first = Array.isArray(messages) ? messages[0] : messages
-    if (!first) continue
-    if (field === 'non_field_errors') {
-      message = first
-    } else {
-      fieldErrors[field] = first
-    }
+  collect(body.errors ?? {}, '', fieldErrors)
+  if (fieldErrors.non_field_errors) {
+    message = fieldErrors.non_field_errors
+    delete fieldErrors.non_field_errors
   }
 
   if (status === 429) {

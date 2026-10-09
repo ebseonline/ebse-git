@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 
+import { ListingGrid } from '../components/ListingCard'
 import { PageLoader } from '../components/PageLoader'
 import { VerifiedBadge } from '../components/VerifiedBadge'
 import { parseApiError } from '../services/errors'
+import { useAsync } from '../hooks/useAsync'
+import { getListings } from '../services/catalog'
 import { getPublicCreator } from '../services/creators'
 import type { PublicCreatorProfile } from '../types/creator'
 import { NotFoundPage } from './NotFoundPage'
@@ -20,6 +23,17 @@ type State =
   | { kind: 'loaded'; slug: string | undefined; profile: PublicCreatorProfile }
   | { kind: 'missing'; slug: string | undefined }
   | { kind: 'error'; slug: string | undefined; message: string }
+
+function CreatorListings({ slug }: { slug: string }) {
+  const { data, loading, error } = useAsync(`creator-listings:${slug}`, () => getListings({ creator: slug, page_size: 48 }))
+  if (error || (data && data.results.length === 0)) return null
+  return (
+    <section className="creator-listings" aria-labelledby="creator-listings">
+      <h2 id="creator-listings">Products and services</h2>
+      <ListingGrid listings={data?.results} loading={loading} skeletons={3} />
+    </section>
+  )
+}
 
 export function PublicCreatorPage() {
   const { slug } = useParams()
@@ -49,7 +63,7 @@ export function PublicCreatorPage() {
   const location = [profile.area, profile.city].filter(Boolean).join(', ')
 
   return (
-    <section className="page narrow-page">
+    <section className="page">
       <div className="creator-header">
         <div className="avatar" aria-hidden="true">
           {profile.display_name.charAt(0).toUpperCase()}
@@ -81,6 +95,8 @@ export function PublicCreatorPage() {
           </div>
         )}
       </dl>
+
+      <CreatorListings slug={profile.slug} />
     </section>
   )
 }

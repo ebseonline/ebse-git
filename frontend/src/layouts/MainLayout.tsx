@@ -1,6 +1,8 @@
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { EmailVerificationBanner } from '../components/EmailVerificationBanner'
+import { LocationPicker } from '../components/LocationPicker'
+import { SearchBar } from '../components/SearchBar'
 import { useAuth } from '../hooks/useAuth'
 
 function Logo() {
@@ -14,7 +16,7 @@ function Logo() {
   )
 }
 
-function Header() {
+function AccountLinks() {
   const { user, status, logout } = useAuth()
   const navigate = useNavigate()
 
@@ -23,41 +25,64 @@ function Header() {
     navigate('/')
   }
 
+  if (status === 'loading') return null
+  if (!user) {
+    return (
+      <>
+        <NavLink to="/login" className="nav-link">
+          Login
+        </NavLink>
+        <Link to="/register" className="button button-secondary">
+          Sign Up
+        </Link>
+      </>
+    )
+  }
+  return (
+    <>
+      <NavLink to="/account" className="nav-link">
+        {user.first_name || user.username}
+      </NavLink>
+      <button type="button" className="button button-ghost" onClick={handleLogout}>
+        Log out
+      </button>
+    </>
+  )
+}
+
+function Header() {
+  const { user, status } = useAuth()
+  const onHome = useLocation().pathname === '/'
+
   return (
     <header className="site-header">
-      <div className="container header-inner">
+      <div className="container header-top">
         <Logo />
-        {/* Categories / Explore are added when those features exist. */}
-        <nav className="header-nav" aria-label="Main">
-          {status !== 'loading' &&
-            (user?.is_creator ? (
-              <NavLink to="/creator" className="nav-link">
-                Creator Dashboard
-              </NavLink>
-            ) : (
-              <NavLink to="/become-creator" className="nav-link">
-                Become a Creator
-              </NavLink>
-            ))}
-          {status === 'authenticated' && user ? (
-            <>
-              <NavLink to="/account" className="nav-link">
-                {user.first_name || user.username}
-              </NavLink>
-              <button type="button" className="button button-ghost" onClick={handleLogout}>
-                Log out
-              </button>
-            </>
-          ) : status === 'anonymous' ? (
-            <>
-              <NavLink to="/login" className="nav-link">
-                Login
-              </NavLink>
-              <Link to="/register" className="button">
-                Sign Up
-              </Link>
-            </>
-          ) : null}
+        {/* The home page has its own, larger search box in the hero. */}
+        <div className="header-search">{!onHome && <SearchBar />}</div>
+        <LocationPicker />
+        <div className="header-account">
+          <AccountLinks />
+        </div>
+      </div>
+      <div className="header-nav-row">
+        <nav className="container header-nav" aria-label="Main">
+          <NavLink to="/explore" className="nav-link">
+            Explore
+          </NavLink>
+          <NavLink to="/categories" className="nav-link">
+            Categories
+          </NavLink>
+          {/* Notifications are added when messaging and orders exist. */}
+          <span className="header-nav-spacer" />
+          {status !== 'loading' && user?.is_creator && (
+            <NavLink to="/creator" className="nav-link">
+              Creator Dashboard
+            </NavLink>
+          )}
+          <Link to="/offer" className="button button-small">
+            Sell or offer a service
+          </Link>
         </nav>
       </div>
     </header>
@@ -73,7 +98,10 @@ function Footer() {
           <p className="footer-note">Turning Skills into Opportunities.</p>
         </div>
         <nav aria-label="Footer" className="footer-nav">
-          <Link to="/become-creator">Become a Creator</Link>
+          <Link to="/explore">Explore</Link>
+          <Link to="/categories">Categories</Link>
+          <Link to="/offer">Sell or offer a service</Link>
+          <Link to="/needs">I Need…</Link>
         </nav>
         <p className="footer-note">© {new Date().getFullYear()} EBSE</p>
       </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 
 import { Alert } from '../components/Alert'
 import { CreatorProfileForm } from '../components/CreatorProfileForm'
@@ -86,6 +86,7 @@ export function CreatorDashboardPage() {
   const [profile, setProfile] = useState<CreatorProfile | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const submit = useSubmit()
+  const approvalNeeded = Boolean((useLocation().state as { approvalNeeded?: boolean } | null)?.approvalNeeded)
 
   useEffect(() => {
     getMyCreatorProfile()
@@ -125,12 +126,20 @@ export function CreatorDashboardPage() {
           {profile.display_name} {profile.is_verified && <VerifiedBadge />}
         </h1>
         {profile.is_verified && (
-          <Link to={`/c/${profile.slug}`} className="button button-secondary">
-            View public profile
-          </Link>
+          <div className="heading-actions">
+            <Link to="/creator/listings" className="button">
+              My listings
+            </Link>
+            <Link to={`/c/${profile.slug}`} className="button button-secondary">
+              View public profile
+            </Link>
+          </div>
         )}
       </div>
 
+      {approvalNeeded && profile.approval_status !== 'APPROVED' && (
+        <Alert tone="warning">Only approved creators can add listings. Here is where your profile stands.</Alert>
+      )}
       <StatusPanel profile={profile} />
 
       {profile.approval_status === 'APPROVED' && <AvailabilityToggle profile={profile} onChange={setProfile} />}

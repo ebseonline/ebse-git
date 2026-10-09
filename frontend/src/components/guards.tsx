@@ -44,3 +44,14 @@ export function RequireCreator({ children }: { children: ReactNode }) {
   if (user && !user.is_creator) return <Navigate to="/become-creator" replace />
   return <>{children}</>
 }
+
+/**
+ * Approved (verified) creators only: the people allowed to create and publish listings.
+ * Everyone else is sent to the step they still need. The API enforces the same rule.
+ */
+export function RequireApprovedCreator({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
+  if (user && !user.is_creator) return <Navigate to="/become-creator" replace />
+  if (user && !user.is_verified_creator) return <Navigate to="/creator" replace state={{ approvalNeeded: true }} />
+  return <>{children}</>
+}
