@@ -1,3 +1,4 @@
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
@@ -5,11 +6,12 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.pagination import StandardPagination
 from apps.core.permissions import IsCreator, IsEmailVerified, get_creator_profile
 
 from . import services
 from .models import CreatorProfile
-from .serializers import CreatorProfileSerializer, PublicCreatorProfileSerializer
+from .serializers import CreatorProfileSerializer, PublicCreatorCardSerializer, PublicCreatorProfileSerializer
 
 
 class MyCreatorProfileView(APIView):
@@ -49,6 +51,27 @@ class SubmitCreatorProfileView(APIView):
     def post(self, request):
         profile = services.submit_for_review(get_creator_profile(request.user))
         return Response(CreatorProfileSerializer(profile).data)
+
+
+class PublicCreatorListView(APIView):
+    """Verified (approved) creators, most recently approved first."""
+
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
+
+    @extend_schema(responses=PublicCreatorCardSerializer(many=True))
+    def get(self, request):
+        creators = (
+            CreatorProfile.objects.filter(
+                approval_status=CreatorProfile.ApprovalStatus.APPROVED,
+                user__is_active=True,
+            )
+            .annotate(listing_count=Count("listings", filter=Q(listings__status="PUBLISHED")))
+            .order_by("-reviewed_at", "-created_at")
+        )
+        paginator = StandardPagination()
+        page = paginator.paginate_queryset(creators, request, view=self)
+        return paginator.get_paginated_response(PublicCreatorCardSerializer(page, many=True).data)
 
 
 class PublicCreatorProfileView(APIView):

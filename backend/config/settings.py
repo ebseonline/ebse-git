@@ -1,6 +1,7 @@
 from datetime import timedelta
 from pathlib import Path
 import os
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -64,6 +65,7 @@ INSTALLED_APPS = [
     "apps.users",
     "apps.core",
     "apps.creators",
+    "apps.catalog",
 ]
 
 MIDDLEWARE = [
@@ -166,6 +168,61 @@ STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 
+# Media (user uploads, e.g. listing images)
+# MEDIA_STORAGE=local  -> files under backend/media/ (development only; served by Django in DEBUG)
+# MEDIA_STORAGE=s3     -> S3-compatible object storage (staging/production, e.g. Supabase Storage)
+
+MEDIA_STORAGE = env_str("MEDIA_STORAGE", "local").lower()
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+
+if MEDIA_STORAGE == "s3":
+    from botocore.config import Config as _BotoConfig
+
+    _s3 = {
+        "bucket_name": env_str("MEDIA_S3_BUCKET"),
+        "endpoint_url": env_str("MEDIA_S3_ENDPOINT_URL"),
+        "region_name": env_str("MEDIA_S3_REGION"),
+        "access_key": env_str("MEDIA_S3_ACCESS_KEY_ID"),
+        "secret_key": env_str("MEDIA_S3_SECRET_ACCESS_KEY"),
+        # Public base for file URLs, without scheme, e.g.
+        # "<project>.supabase.co/storage/v1/object/public/<bucket>"
+        "custom_domain": env_str("MEDIA_PUBLIC_DOMAIN"),
+    }
+    _missing = [name for name, value in _s3.items() if not value]
+    if _missing:
+        raise ImproperlyConfigured(
+            "MEDIA_STORAGE=s3 requires: MEDIA_S3_BUCKET, MEDIA_S3_ENDPOINT_URL, MEDIA_S3_REGION, "
+            "MEDIA_S3_ACCESS_KEY_ID, MEDIA_S3_SECRET_ACCESS_KEY, MEDIA_PUBLIC_DOMAIN "
+            f"(missing: {', '.join(_missing)})."
+        )
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            **_s3,
+            "addressing_style": "path",
+            "signature_version": "s3v4",
+            "querystring_auth": False,  # public bucket: plain, cacheable URLs
+            "default_acl": None,
+            "file_overwrite": False,
+            # S3-compatible providers may reject the checksum headers newer boto3 sends by default.
+            "client_config": _BotoConfig(
+                s3={"addressing_style": "path"},
+                signature_version="s3v4",
+                request_checksum_calculation="when_required",
+                response_checksum_validation="when_required",
+            ),
+        },
+    }
+elif MEDIA_STORAGE != "local":
+    raise ImproperlyConfigured("MEDIA_STORAGE must be 'local' or 's3'.")
+
+
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 # Console backend by default: emails (incl. verification/reset links) are printed to the logs.
@@ -229,6 +286,8 @@ REST_FRAMEWORK = {
         "password_change": "10/hour",
         "email_verify": "20/hour",
         "email_resend": "3/hour",
+        "listing_write": "120/hour",
+        "image_upload": "120/hour",
     },
     # Number of trusted proxies in front of the app (Render: 1); used to read the client IP.
     "NUM_PROXIES": env_int("NUM_PROXIES", 0 if DEBUG else 1),

@@ -95,3 +95,65 @@ class SettingsTests(SimpleTestCase):
         self.assertTrue(s["SECURE_SSL_REDIRECT"])
         self.assertEqual(s["SECURE_HSTS_SECONDS"], 3600)
         self.assertEqual(s["MAIL_BACKEND"], "django.core.mail.backends.smtp.EmailBackend")
+
+
+S3_ENV = {
+    "DJANGO_DEBUG": "False",
+    "MEDIA_STORAGE": "s3",
+    "MEDIA_S3_BUCKET": "ebse-media",
+    "MEDIA_S3_ENDPOINT_URL": "https://abc123.supabase.co/storage/v1/s3",
+    "MEDIA_S3_REGION": "ap-south-1",
+    "MEDIA_S3_ACCESS_KEY_ID": "test-key-id",
+    "MEDIA_S3_SECRET_ACCESS_KEY": "test-secret",
+    "MEDIA_PUBLIC_DOMAIN": "abc123.supabase.co/storage/v1/object/public/ebse-media",
+}
+
+MEDIA_PROBE = """
+import json, django, os
+os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
+django.setup()
+from django.conf import settings
+from django.core.files.storage import default_storage
+from django.core.checks import run_checks
+print(json.dumps({
+    "backend": settings.STORAGES["default"]["BACKEND"],
+    "url": default_storage.url("listings/abc/photo one.jpg"),
+    "deploy_errors": [e.id for e in run_checks(include_deployment_checks=True) if e.id.startswith("core.")],
+}))
+"""
+
+
+def run_probe(probe, **env):
+    full_env = {**os.environ, "DJANGO_SECRET_KEY": "test-only-secret", "DJANGO_EMAIL_BACKEND": "", **env}
+    return subprocess.run([sys.executable, "-c", probe], cwd=BACKEND_DIR, env=full_env, capture_output=True, text=True)
+
+
+class MediaStorageSettingsTests(SimpleTestCase):
+    def test_local_storage_is_default_and_flagged_for_deploy(self):
+        result = run_probe(MEDIA_PROBE, DJANGO_DEBUG="False", MEDIA_STORAGE="")
+        data = json.loads(result.stdout.strip().splitlines()[-1])
+        self.assertEqual(data["backend"], "django.core.files.storage.FileSystemStorage")
+        self.assertEqual(data["url"], "/media/listings/abc/photo%20one.jpg")
+        self.assertIn("core.E002", data["deploy_errors"])
+
+    def test_s3_storage_builds_public_supabase_urls(self):
+        result = run_probe(MEDIA_PROBE, **S3_ENV)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout.strip().splitlines()[-1])
+        self.assertEqual(data["backend"], "storages.backends.s3.S3Storage")
+        self.assertEqual(
+            data["url"],
+            "https://abc123.supabase.co/storage/v1/object/public/ebse-media/listings/abc/photo%20one.jpg",
+        )
+        self.assertNotIn("core.E002", data["deploy_errors"])
+        self.assertNotIn("test-secret", result.stdout)
+
+    def test_incomplete_s3_configuration_fails_at_startup(self):
+        env = {**S3_ENV, "MEDIA_S3_SECRET_ACCESS_KEY": "", "MEDIA_PUBLIC_DOMAIN": ""}
+        result = run_probe(MEDIA_PROBE, **env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("MEDIA_S3_SECRET_ACCESS_KEY", result.stderr)
+        self.assertIn("MEDIA_PUBLIC_DOMAIN", result.stderr)
+
+    def test_unknown_storage_is_rejected(self):
+        self.assertNotEqual(run_probe(MEDIA_PROBE, MEDIA_STORAGE="ftp").returncode, 0)

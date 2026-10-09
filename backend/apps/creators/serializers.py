@@ -98,3 +98,13 @@ class PublicCreatorProfileSerializer(serializers.ModelSerializer):
             "is_verified",
         ]
         read_only_fields = fields
+
+
+class PublicCreatorCardSerializer(PublicCreatorProfileSerializer):
+    """Creator summary for discovery lists."""
+
+    listing_count = serializers.IntegerField(read_only=True)
+
+    class Meta(PublicCreatorProfileSerializer.Meta):
+        fields = ["slug", "display_name", "bio", "area", "city", "is_accepting_orders", "is_verified", "listing_count"]
+        read_only_fields = fields
