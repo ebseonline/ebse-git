@@ -37,7 +37,9 @@ export function HomePage() {
     <>
       <section className="hero">
         <div className="container hero-inner">
-          <h1>Everyone Buys. Everyone Sells.</h1>
+          <h1>
+            Everyone Buys. <span className="accent-text">Everyone Sells.</span>
+          </h1>
           <p className="hero-lead">Find products, creators &amp; services near you.</p>
           <SearchBar large />
           <p className="hero-sub">
@@ -99,7 +101,7 @@ export function HomePage() {
           <div className="cta-card cta-card-brand">
             <h2>Sell a product or offer a service</h2>
             <p>Turn your skills into opportunities. List what you make or do, and reach customers near you.</p>
-            <Link to="/offer" className="button">
+            <Link to="/offer" className="button button-accent">
               Start offering
             </Link>
           </div>

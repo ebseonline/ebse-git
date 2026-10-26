@@ -141,6 +141,11 @@ sophisticated recommendations, large advertising system, complex analytics.
   `src/context` (auth, place), `src/styles`, `src/test`. Only `services/tokenStorage.ts` may
   touch token storage. Lists load through `hooks/useAsync`; Explore keeps filters in the URL.
   Tests: Vitest + Testing Library.
+- **Brand:** logo in `frontend/src/assets/brand/` (original + app copy; favicons in `public/`).
+  Light theme only, white backgrounds. Colours come from the logo and live as tokens at the top
+  of `src/index.css`: navy (`--brand`, text, links, primary buttons) and gold (`--accent`,
+  highlights, borders, accent buttons with navy text). Gold is too light for small text on
+  white; use `--accent-strong` when gold must be text. Never hard-code colours in components.
 - **API:** REST under `/api/v1/`. Health check: `GET /api/v1/health/`. OpenAPI docs at
   `/api/v1/docs/` (open in DEBUG, staff-only otherwise). Errors are
   `{"code", "detail", "errors"?}`.

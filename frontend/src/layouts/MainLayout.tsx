@@ -1,5 +1,7 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
+import logo from '../assets/brand/ebse-logo.png'
+
 import { EmailVerificationBanner } from '../components/EmailVerificationBanner'
 import { LocationPicker } from '../components/LocationPicker'
 import { SearchBar } from '../components/SearchBar'
@@ -8,9 +10,7 @@ import { useAuth } from '../hooks/useAuth'
 function Logo() {
   return (
     <Link to="/" className="logo" aria-label="EBSE home">
-      <span className="logo-mark" aria-hidden="true">
-        E
-      </span>
+      <img src={logo} alt="" className="logo-image" width={35} height={44} />
       <span className="logo-text">EBSE</span>
     </Link>
   )
@@ -80,7 +80,7 @@ function Header() {
               Creator Dashboard
             </NavLink>
           )}
-          <Link to="/offer" className="button button-small">
+          <Link to="/offer" className="button button-small button-accent">
             Sell or offer a service
           </Link>
         </nav>

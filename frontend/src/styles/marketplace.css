@@ -219,8 +219,16 @@
 }
 
 .cta-card-brand {
-  background: var(--brand-soft);
-  border-color: transparent;
+  background: var(--brand);
+  border-color: var(--brand);
+}
+
+.cta-card-brand h2 {
+  color: #ffffff;
+}
+
+.cta-card-brand p {
+  color: var(--navy-soft);
 }
 
 .option-grid {
@@ -248,7 +256,8 @@
 }
 
 .category-tile:hover {
-  border-color: var(--brand);
+  border-color: var(--accent);
+  box-shadow: var(--shadow);
 }
 
 .category-tile-initial {
@@ -257,8 +266,9 @@
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background: var(--brand-soft);
-  color: var(--brand-strong);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border: 1px solid var(--accent);
   font-weight: 800;
   font-size: 1.1rem;
   margin-bottom: 6px;
@@ -266,7 +276,7 @@
 
 .category-tile-name {
   font-weight: 700;
-  color: var(--ink);
+  color: var(--brand);
 }
 
 .category-tile-kind {
@@ -387,7 +397,7 @@
 
 .listing-card-price {
   font-weight: 700;
-  color: var(--ink);
+  color: var(--brand);
   margin: 0;
 }
 
@@ -421,6 +431,8 @@
 .verified-badge-compact {
   padding: 2px;
   background: none;
+  border: 0;
+  color: var(--accent);
 }
 
 .skeleton {
@@ -478,7 +490,7 @@
 }
 
 .creator-card:hover {
-  border-color: var(--brand);
+  border-color: var(--accent);
 }
 
 .creator-card-body {
@@ -538,8 +550,8 @@
 }
 
 .tab.is-active {
-  color: var(--ink);
-  border-bottom-color: var(--brand);
+  color: var(--brand);
+  border-bottom-color: var(--accent);
 }
 
 .filters {
@@ -671,7 +683,7 @@
 }
 
 .gallery-thumb.is-active {
-  border-color: var(--brand);
+  border-color: var(--accent);
 }
 
 .gallery-thumb img {
@@ -690,7 +702,7 @@
 .listing-detail-price {
   font-size: 1.5rem;
   font-weight: 800;
-  color: var(--ink);
+  color: var(--brand);
 }
 
 .listing-description {

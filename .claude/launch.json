@@ -5,7 +5,7 @@
       "name": "backend",
       "runtimeExecutable": "backend/venv/Scripts/python.exe",
       "runtimeArgs": ["backend/manage.py", "runserver", "8001", "--noreload"],
-      "env": { "DJANGO_CORS_ALLOWED_ORIGINS": "http://localhost:5174" },
+      "env": { "DJANGO_CORS_ALLOWED_ORIGINS": "http://localhost:5174,http://localhost:5175" },
       "port": 8001
     },
     {
