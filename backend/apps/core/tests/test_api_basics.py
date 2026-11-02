@@ -138,6 +138,23 @@ class ReadableConsoleEmailBackendTests(SimpleTestCase):
         self.assertNotIn("=3D", output)
 
 
+class ConsoleEncodingTests(SimpleTestCase):
+    def test_characters_the_console_cannot_show_do_not_break_sending(self):
+        import io
+
+        from django.core.mail import EmailMessage
+
+        from apps.core.mail import ReadableConsoleEmailBackend
+
+        raw = io.BytesIO()
+        stream = io.TextIOWrapper(raw, encoding="cp1252")  # like a Windows terminal
+        backend = ReadableConsoleEmailBackend(stream=stream)
+        sent = backend.send_messages([EmailMessage(subject="Quote", body="Total ₹4,950", to=["a@example.com"])])
+        stream.flush()
+        self.assertEqual(sent, 1)
+        self.assertIn(b"Total ?4,950", raw.getvalue())
+
+
 class DeployCheckTests(SimpleTestCase):
     def test_dev_email_backend_flagged_for_deploy(self):
         from apps.core.checks import check_dev_email_backend

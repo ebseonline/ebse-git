@@ -535,6 +535,16 @@ class PublicListingsApiTests(APITestBase):
         self.assertIn(courier.title, self.titles(**near_kochi, radius_km=25))
         self.assertIn(courier.title, self.titles(city="Kochi"))
 
+    def test_creator_without_coordinates_has_unknown_distance(self):
+        nowhere = make_creator("nomad", city="Kochi")
+        type(nowhere).objects.filter(pk=nowhere.pk).update(latitude=None, longitude=None)
+        make_product(nowhere, self.cats["crochet"], title="Nomad scarf")
+        results = self.client.get(self.url, {"lat": "9.98", "lng": "76.30", "ordering": "distance"}).json()["results"]
+        scarf = next(r for r in results if r["title"] == "Nomad scarf")
+        self.assertIsNone(scarf["distance_km"])
+        self.assertEqual(results[-1]["title"], "Nomad scarf")  # unknown distances sort last
+        self.assertNotIn("Nomad scarf", self.titles(lat="9.98", lng="76.30", radius_km=500))
+
     def test_filter_validation(self):
         for params in ({"lat": "10"}, {"radius_km": "10"}, {"type": "gadget"}, {"ordering": "random"}, {"lat": "100", "lng": "0"}):
             response = self.client.get(self.url, params)

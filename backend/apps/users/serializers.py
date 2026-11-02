@@ -24,6 +24,7 @@ class UserSerializer(serializers.ModelSerializer):
 
     is_creator = serializers.SerializerMethodField()
     creator_status = serializers.SerializerMethodField()
+    creator_slug = serializers.SerializerMethodField()
     is_verified_creator = serializers.SerializerMethodField()
     phone = serializers.CharField(
         required=False,
@@ -47,6 +48,7 @@ class UserSerializer(serializers.ModelSerializer):
             "date_joined",
             "is_creator",
             "creator_status",
+            "creator_slug",
             "is_verified_creator",
         ]
         read_only_fields = [
@@ -68,6 +70,10 @@ class UserSerializer(serializers.ModelSerializer):
     def get_creator_status(self, user) -> str | None:
         profile = get_creator_profile(user)
         return profile.approval_status if profile else None
+
+    def get_creator_slug(self, user) -> str | None:
+        profile = get_creator_profile(user)
+        return profile.slug if profile else None
 
     def get_is_verified_creator(self, user) -> bool:
         profile = get_creator_profile(user)

@@ -10,11 +10,17 @@ class ReadableConsoleEmailBackend(console.EmailBackend):
     """
 
     def write_message(self, message):
-        self.stream.write(
+        text = (
             f"Subject: {message.subject}\n"
             f"From: {message.from_email}\n"
             f"To: {', '.join(message.to)}\n\n"
             f"{message.body}\n"
+            + "-" * 79
+            + "\n"
         )
-        self.stream.write("-" * 79)
-        self.stream.write("\n")
+        # A console that can't show a character (e.g. "₹" on a Windows cp1252 terminal) must not
+        # make sending fail: such characters are replaced in the printed copy only.
+        encoding = getattr(self.stream, "encoding", None)
+        if encoding:
+            text = text.encode(encoding, errors="replace").decode(encoding)
+        self.stream.write(text)

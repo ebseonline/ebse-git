@@ -2,7 +2,7 @@
 
 import math
 
-from django.db.models import F, FloatField, Prefetch, Q, Value
+from django.db.models import Case, F, FloatField, Prefetch, Q, Value, When
 from django.db.models.functions import ACos, Cast, Cos, Greatest, Least, Radians, Sin
 
 from apps.creators.models import CreatorProfile
@@ -47,7 +47,11 @@ def distance_km_expression(latitude, longitude, *, lat_field, lng_field):
     cosine = Cos(lat) * Cos(row_lat) * Cos(row_lng - lng) + Sin(lat) * Sin(row_lat)
     # Clamp: rounding can push the value a hair outside acos' domain.
     clamped = Least(Greatest(cosine, Value(-1.0)), Value(1.0))
-    return Value(EARTH_RADIUS_KM) * ACos(clamped, output_field=FloatField())
+    distance = Value(EARTH_RADIUS_KM) * ACos(clamped, output_field=FloatField())
+    # PostgreSQL's GREATEST/LEAST ignore NULLs, so a row without coordinates would come out as
+    # acos(-1) = half the planet. Unknown location means unknown distance.
+    unknown = Q(**{f"{lat_field}__isnull": True}) | Q(**{f"{lng_field}__isnull": True})
+    return Case(When(unknown, then=Value(None)), default=distance, output_field=FloatField())
 
 
 def with_distance(queryset, latitude, longitude):

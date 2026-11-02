@@ -181,6 +181,12 @@ class CreatorFeedTests(MarketplaceTestBase):
         self.make_request(title="Other category", category="crochet")
         self.assertCountEqual(self.feed(), ["Near", "Far but remote ok", "Same city, no coordinates"])
 
+    def test_request_without_coordinates_has_no_distance(self):
+        self.make_request(title="City only", latitude=None, longitude=None)
+        self.authenticate(self.creator.user)
+        feed = self.client.get(reverse("requirements-feed")).data
+        self.assertEqual([(r["title"], r["distance_km"]) for r in feed], [("City only", None)])
+
     def test_parent_category_requests_match_subcategory_listings(self):
         crochet_creator = make_creator("meera", city="Kochi")
         make_product(crochet_creator, self.cats["crochet"])
