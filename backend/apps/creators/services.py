@@ -10,9 +10,10 @@ from django.utils import timezone
 from rest_framework import status
 
 from apps.core.exceptions import DomainError, InvalidStatusTransition
+from apps.core.images import process_image
 from apps.core.permissions import get_creator_profile
 
-from .models import CreatorProfile
+from .models import MAX_PORTFOLIO_ITEMS, CreatorProfile, PortfolioItem
 
 Status = CreatorProfile.ApprovalStatus
 
@@ -118,6 +119,80 @@ def suspend(profile, admin_user, note):
 
 def reinstate(profile, admin_user):
     return _review(profile, admin_user, {Status.SUSPENDED}, Status.APPROVED, note="")
+
+
+# Profile photo and portfolio --------------------------------------------------------------------
+
+def _require_not_suspended(profile):
+    if profile.approval_status == Status.SUSPENDED:
+        raise DomainError(
+            "Your creator profile is suspended and can't be edited.",
+            code="creator_suspended",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+
+def _delete_files_later(*files):
+    """Remove stored files once the database change is committed."""
+    targets = [(f.storage, f.name) for f in files if f]
+    transaction.on_commit(lambda: [storage.delete(name) for storage, name in targets])
+
+
+@transaction.atomic
+def set_photo(profile, upload):
+    _require_not_suspended(profile)
+    image, thumbnail = process_image(
+        upload, full_size=(800, 800), thumbnail_size=(240, 240), square_thumbnail=True
+    )
+    if profile.photo:
+        _delete_files_later(profile.photo, profile.photo_thumbnail)  # captures the old names now
+    profile.photo.save(image.name, image, save=False)
+    profile.photo_thumbnail.save(thumbnail.name, thumbnail, save=False)
+    profile.save(update_fields=["photo", "photo_thumbnail", "updated_at"])
+    return profile
+
+
+def remove_photo(profile):
+    _require_not_suspended(profile)
+    if profile.photo:
+        _delete_files_later(profile.photo, profile.photo_thumbnail)
+    profile.photo = None
+    profile.photo_thumbnail = None
+    profile.save(update_fields=["photo", "photo_thumbnail", "updated_at"])
+    return profile
+
+
+def add_portfolio_item(profile, upload, caption=""):
+    _require_not_suspended(profile)
+    if profile.portfolio.count() >= MAX_PORTFOLIO_ITEMS:
+        raise DomainError(
+            f"Your portfolio can have up to {MAX_PORTFOLIO_ITEMS} photos.",
+            code="too_many_images",
+            errors={"image": [f"Your portfolio can have up to {MAX_PORTFOLIO_ITEMS} photos."]},
+        )
+    image, thumbnail = process_image(upload, full_size=(1600, 1600), thumbnail_size=(480, 480))
+    last = profile.portfolio.order_by("-sort_order").first()
+    return PortfolioItem.objects.create(
+        creator=profile,
+        image=image,
+        thumbnail=thumbnail,
+        caption=(caption or "").strip(),
+        sort_order=(last.sort_order + 1) if last else 0,
+    )
+
+
+def update_portfolio_caption(item, caption):
+    _require_not_suspended(item.creator)
+    item.caption = (caption or "").strip()
+    item.save(update_fields=["caption", "updated_at"])
+    return item
+
+
+def delete_portfolio_item(item):
+    _require_not_suspended(item.creator)
+    files = (item.image, item.thumbnail)
+    item.delete()
+    _delete_files_later(*files)
 
 
 # Helpers --------------------------------------------------------------------------------------

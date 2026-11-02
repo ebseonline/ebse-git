@@ -66,6 +66,9 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.creators",
     "apps.catalog",
+    "apps.requirements",
+    "apps.quotations",
+    "apps.messaging",
 ]
 
 MIDDLEWARE = [
@@ -288,6 +291,9 @@ REST_FRAMEWORK = {
         "email_resend": "3/hour",
         "listing_write": "120/hour",
         "image_upload": "120/hour",
+        "requirement_create": "20/hour",
+        "quotation_send": "60/hour",
+        "message_send": "30/min",
     },
     # Number of trusted proxies in front of the app (Render: 1); used to read the client IP.
     "NUM_PROXIES": env_int("NUM_PROXIES", 0 if DEBUG else 1),
@@ -335,6 +341,11 @@ SPECTACULAR_SETTINGS = {
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
     "SCHEMA_PATH_PREFIX": r"/api/v1",
+    "ENUM_NAME_OVERRIDES": {
+        "CategoryKindEnum": "apps.catalog.models.Category.Kind",
+        "QuotationLineKindEnum": "apps.quotations.models.QuotationLine.Kind",
+        "MessageKindEnum": "apps.messaging.models.Message.Kind",
+    },
 }
 
 

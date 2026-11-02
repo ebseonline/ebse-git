@@ -70,6 +70,7 @@ class ListingCreatorSerializer(serializers.Serializer):
 
     slug = serializers.CharField()
     display_name = serializers.CharField()
+    photo = serializers.ImageField(source="photo_thumbnail", allow_null=True)
     is_verified = serializers.BooleanField()
     area = serializers.CharField()
     city = serializers.CharField()

@@ -2,7 +2,14 @@ from decimal import Decimal, InvalidOperation
 
 from rest_framework import serializers
 
-from .models import CreatorProfile, round_coordinate
+from .models import CreatorProfile, PortfolioItem, round_coordinate
+
+
+class PortfolioItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PortfolioItem
+        fields = ["id", "image", "thumbnail", "caption"]
+        read_only_fields = ["id", "image", "thumbnail"]
 
 
 class ApproxCoordinateField(serializers.DecimalField):
@@ -34,6 +41,9 @@ class CreatorProfileSerializer(serializers.ModelSerializer):
     latitude = ApproxCoordinateField(limit=90)
     longitude = ApproxCoordinateField(limit=180)
     is_verified = serializers.BooleanField(read_only=True)
+    photo = serializers.ImageField(read_only=True)
+    photo_thumbnail = serializers.ImageField(read_only=True)
+    portfolio = PortfolioItemSerializer(many=True, read_only=True)
 
     class Meta:
         model = CreatorProfile
@@ -41,6 +51,9 @@ class CreatorProfileSerializer(serializers.ModelSerializer):
             "id",
             "slug",
             "display_name",
+            "photo",
+            "photo_thumbnail",
+            "portfolio",
             "bio",
             "area",
             "city",
@@ -80,12 +93,18 @@ class PublicCreatorProfileSerializer(serializers.ModelSerializer):
     """What anyone can see. Never includes coordinates, contact details or the user account."""
 
     is_verified = serializers.BooleanField(read_only=True)
+    photo = serializers.ImageField(read_only=True)
+    photo_thumbnail = serializers.ImageField(read_only=True)
+    portfolio = PortfolioItemSerializer(many=True, read_only=True)
 
     class Meta:
         model = CreatorProfile
         fields = [
             "slug",
             "display_name",
+            "photo",
+            "photo_thumbnail",
+            "portfolio",
             "bio",
             "area",
             "city",
@@ -106,5 +125,15 @@ class PublicCreatorCardSerializer(PublicCreatorProfileSerializer):
     listing_count = serializers.IntegerField(read_only=True)
 
     class Meta(PublicCreatorProfileSerializer.Meta):
-        fields = ["slug", "display_name", "bio", "area", "city", "is_accepting_orders", "is_verified", "listing_count"]
+        fields = [
+            "slug",
+            "display_name",
+            "photo_thumbnail",
+            "bio",
+            "area",
+            "city",
+            "is_accepting_orders",
+            "is_verified",
+            "listing_count",
+        ]
         read_only_fields = fields

@@ -456,7 +456,7 @@ class PublicListingsApiTests(APITestBase):
         self.assertIsNone(card["pricing_unit"])
         self.assertTrue(card["cover"].startswith("http://testserver/"))
         self.assertEqual(card["creator"], {
-            "slug": "asha-studio", "display_name": "Asha Studio", "is_verified": True,
+            "slug": "asha-studio", "display_name": "Asha Studio", "photo": None, "is_verified": True,
             "area": "Kakkanad", "city": "Kochi", "is_accepting_orders": True,
         })
         self.assertIsNone(card["distance_km"])

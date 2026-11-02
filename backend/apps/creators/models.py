@@ -15,6 +15,13 @@ MAX_SERVICE_RADIUS_KM = 100
 # Slugs that would collide with fixed routes such as /creators/me/.
 RESERVED_SLUGS = {"me"}
 
+MAX_PORTFOLIO_ITEMS = 12
+
+
+def creator_media_path(instance, filename):
+    creator_id = getattr(instance, "creator_id", None) or instance.pk
+    return f"creators/{creator_id}/{filename}"
+
 pincode_validator = RegexValidator(
     regex=r"^[1-9][0-9]{5}$",
     message="Enter a valid 6-digit pincode.",
@@ -127,6 +134,10 @@ class CreatorProfile(BaseModel):
         related_name="+",
     )
 
+    # Optional profile photo (square thumbnail used on cards and in messages).
+    photo = models.ImageField(upload_to=creator_media_path, null=True, blank=True)
+    photo_thumbnail = models.ImageField(upload_to=creator_media_path, null=True, blank=True)
+
     review_note = models.TextField(
         blank=True,
         help_text="Reason shown to the creator when rejected or suspended.",
@@ -170,3 +181,16 @@ class CreatorProfile(BaseModel):
             slug = f"{base}-{n}"
             n += 1
         return slug
+
+
+class PortfolioItem(BaseModel):
+    """A photo of past work shown on the creator's public profile (master doc §15)."""
+
+    creator = models.ForeignKey(CreatorProfile, on_delete=models.CASCADE, related_name="portfolio")
+    image = models.ImageField(upload_to=creator_media_path)
+    thumbnail = models.ImageField(upload_to=creator_media_path)
+    caption = models.CharField(max_length=140, blank=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "created_at"]

@@ -2,11 +2,12 @@ from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin import helpers
 from django.template.response import TemplateResponse
+from django.utils.html import format_html
 
 from apps.core.exceptions import DomainError
 
 from . import services
-from .models import CreatorProfile
+from .models import CreatorProfile, PortfolioItem
 
 
 class ReviewNoteForm(forms.Form):
@@ -16,8 +17,23 @@ class ReviewNoteForm(forms.Form):
     )
 
 
+class PortfolioInline(admin.TabularInline):
+    model = PortfolioItem
+    extra = 0
+    fields = ("preview", "caption", "sort_order")
+    readonly_fields = ("preview",)
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="Photo")
+    def preview(self, obj):
+        return format_html('<img src="{}" alt="" style="height:80px;border-radius:4px">', obj.thumbnail.url)
+
+
 @admin.register(CreatorProfile)
 class CreatorProfileAdmin(admin.ModelAdmin):
+    inlines = (PortfolioInline,)
     list_display = (
         "display_name",
         "user",
@@ -44,7 +60,7 @@ class CreatorProfileAdmin(admin.ModelAdmin):
         "updated_at",
     )
     fieldsets = (
-        (None, {"fields": ("user", "display_name", "slug", "bio")}),
+        (None, {"fields": ("user", "display_name", "slug", "bio", "photo")}),
         ("Location", {"fields": ("area", "city", "pincode", "latitude", "longitude", "service_radius_km")}),
         (
             "Fulfilment & availability",

@@ -1,0 +1,8 @@
+{% autoescape off %}Hi {{ user.first_name|default:user.username }},
+
+{% for line in lines %}{{ line }}
+{% endfor %}
+Open EBSE: {{ link }}
+
+- The EBSE team
+{% endautoescape %}
