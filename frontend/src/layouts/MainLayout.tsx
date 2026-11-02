@@ -6,6 +6,7 @@ import { EmailVerificationBanner } from '../components/EmailVerificationBanner'
 import { LocationPicker } from '../components/LocationPicker'
 import { SearchBar } from '../components/SearchBar'
 import { useAuth } from '../hooks/useAuth'
+import { useUnread } from '../hooks/useUnread'
 
 function Logo() {
   return (
@@ -52,6 +53,7 @@ function AccountLinks() {
 
 function Header() {
   const { user, status } = useAuth()
+  const { unread } = useUnread()
   const onHome = useLocation().pathname === '/'
 
   return (
@@ -73,10 +75,27 @@ function Header() {
           <NavLink to="/categories" className="nav-link">
             Categories
           </NavLink>
-          {/* Notifications are added when messaging and orders exist. */}
+          <NavLink to="/needs" className="nav-link">
+            I Need…
+          </NavLink>
           <span className="header-nav-spacer" />
+          {status === 'authenticated' && (
+            <NavLink to="/messages" className="nav-link nav-link-badge">
+              Messages
+              {unread > 0 && (
+                <span className="badge" aria-label={`${unread} unread`}>
+                  {unread > 99 ? '99+' : unread}
+                </span>
+              )}
+            </NavLink>
+          )}
+          {status !== 'loading' && user?.is_verified_creator && (
+            <NavLink to="/creator/requests" className="nav-link">
+              Requests
+            </NavLink>
+          )}
           {status !== 'loading' && user?.is_creator && (
-            <NavLink to="/creator" className="nav-link">
+            <NavLink to="/creator" className="nav-link" end>
               Creator Dashboard
             </NavLink>
           )}

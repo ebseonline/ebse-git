@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 import { Alert } from '../components/Alert'
+import { CreatorMediaManager } from '../components/CreatorMediaManager'
 import { CreatorProfileForm } from '../components/CreatorProfileForm'
 import { PageLoader } from '../components/PageLoader'
 import { VerifiedBadge } from '../components/VerifiedBadge'
@@ -130,6 +131,9 @@ export function CreatorDashboardPage() {
             <Link to="/creator/listings" className="button">
               My listings
             </Link>
+            <Link to="/creator/requests" className="button button-accent">
+              Customer requests
+            </Link>
             <Link to={`/c/${profile.slug}`} className="button button-secondary">
               View public profile
             </Link>
@@ -161,6 +165,11 @@ export function CreatorDashboardPage() {
           </button>
         </div>
       )}
+
+      <div className="card">
+        <h2>Photo and portfolio</h2>
+        <CreatorMediaManager profile={profile} onChange={setProfile} />
+      </div>
 
       {canEdit && (
         <div className="card">

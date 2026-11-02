@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
+import { Avatar } from '../components/Avatar'
 import { ImageGallery } from '../components/ImageGallery'
 import { PageLoader } from '../components/PageLoader'
 import { ErrorState } from '../components/States'
 import { VerifiedBadge } from '../components/VerifiedBadge'
 import { useAsync } from '../hooks/useAsync'
+import { useAuth } from '../hooks/useAuth'
 import { usePlace } from '../hooks/usePlace'
 import { getListing } from '../services/catalog'
 import type { ListingDetail } from '../types/catalog'
@@ -80,6 +82,30 @@ function ServiceFacts({ listing }: { listing: ListingDetail }) {
   )
 }
 
+/** Message the creator, and ask for a customised version / a quotation. Hidden on your own listing. */
+function ListingActions({ listing }: { listing: ListingDetail }) {
+  const { user } = useAuth()
+  const ownListing = Boolean(user?.creator_slug && user.creator_slug === listing.creator.slug)
+  if (ownListing) {
+    return <p className="muted">This is your listing.</p>
+  }
+  const isService = listing.listing_type === 'SERVICE'
+  const canRequest = isService || listing.is_customisable
+  const messageLink = `/messages/new?creator=${listing.creator.slug}&listing=${listing.slug}`
+  return (
+    <div className="listing-actions">
+      {canRequest && listing.creator.is_accepting_orders && (
+        <Link to={`/needs/new?listing=${listing.slug}`} className="button button-large">
+          {isService ? 'Request a quote' : 'Customise this'}
+        </Link>
+      )}
+      <Link to={messageLink} className="button button-large button-secondary">
+        Message creator
+      </Link>
+    </div>
+  )
+}
+
 export function ListingDetailPage() {
   const { slug = '' } = useParams()
   const { place } = usePlace()
@@ -134,10 +160,10 @@ export function ListingDetailPage() {
             )}
           </dl>
 
+          <ListingActions listing={listing} />
+
           <aside className="card creator-summary" aria-label="Creator">
-            <span className="avatar" aria-hidden="true">
-              {creator.display_name.charAt(0).toUpperCase()}
-            </span>
+            <Avatar name={creator.display_name} photo={creator.photo} />
             <div>
               <p className="creator-summary-name">
                 <Link to={`/c/${creator.slug}`}>{creator.display_name}</Link>

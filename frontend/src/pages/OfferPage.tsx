@@ -81,13 +81,16 @@ export function OfferPage() {
         ))}
         <div className="option-card">
           <h2>See what people need</h2>
-          <p>
-            Customers will be able to post what they are looking for, so you can offer exactly that. This isn't
-            available yet.
-          </p>
-          <Link to="/needs" className="button button-secondary">
-            How it will work
-          </Link>
+          <p>Customers post what they are looking for. Send a quotation for the requests that match your work.</p>
+          {canList ? (
+            <Link to="/creator/requests" className="button button-secondary">
+              View customer requests
+            </Link>
+          ) : (
+            <Link to="/needs" className="button button-secondary">
+              How requests work
+            </Link>
+          )}
         </div>
       </div>
 

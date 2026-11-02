@@ -1,5 +1,19 @@
 export type CreatorStatus = 'DRAFT' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'SUSPENDED'
 
+export interface PortfolioItem {
+  id: string
+  image: string
+  thumbnail: string
+  caption: string
+}
+
+/** Optional profile photo (square thumbnail) and portfolio of past work. */
+export interface CreatorMedia {
+  photo: string | null
+  photo_thumbnail: string | null
+  portfolio: PortfolioItem[]
+}
+
 export interface CreatorProfileFields {
   display_name: string
   bio: string
@@ -16,7 +30,7 @@ export interface CreatorProfileFields {
 }
 
 /** The creator's own profile (GET/PATCH /creators/me/). */
-export interface CreatorProfile extends CreatorProfileFields {
+export interface CreatorProfile extends CreatorProfileFields, CreatorMedia {
   id: string
   slug: string
   is_accepting_orders: boolean
@@ -30,7 +44,7 @@ export interface CreatorProfile extends CreatorProfileFields {
 }
 
 /** What anyone can see (GET /creators/:slug/). No coordinates or contact details. */
-export interface PublicCreatorProfile {
+export interface PublicCreatorProfile extends CreatorMedia {
   slug: string
   display_name: string
   bio: string

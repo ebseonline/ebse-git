@@ -20,6 +20,7 @@ export function makeUser(overrides: Partial<User> = {}): User {
     date_joined: '2026-10-01T00:00:00Z',
     is_creator: false,
     creator_status: null,
+    creator_slug: null,
     is_verified_creator: false,
     ...overrides,
   }

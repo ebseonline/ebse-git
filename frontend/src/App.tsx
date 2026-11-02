@@ -5,23 +5,29 @@ import type { ReactNode } from 'react'
 import { RequireApprovedCreator, RequireAuth, RequireCreator, RequireVerifiedEmail } from './components/guards'
 import { AuthProvider } from './context/AuthProvider'
 import { PlaceProvider } from './context/PlaceProvider'
+import { UnreadProvider } from './context/UnreadProvider'
 import { MainLayout } from './layouts/MainLayout'
 import { AccountPage } from './pages/AccountPage'
 import { BecomeCreatorPage } from './pages/BecomeCreatorPage'
 import { CategoriesPage } from './pages/CategoriesPage'
 import { CreatorDashboardPage } from './pages/CreatorDashboardPage'
+import { CreatorRequestDetailPage } from './pages/CreatorRequestDetailPage'
+import { CreatorRequestsPage } from './pages/CreatorRequestsPage'
 import { ExplorePage } from './pages/ExplorePage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { HomePage } from './pages/HomePage'
 import { ListingDetailPage } from './pages/ListingDetailPage'
 import { EditListingPage, NewListingPage } from './pages/ListingEditorPage'
 import { LoginPage } from './pages/LoginPage'
+import { MessagesPage } from './pages/MessagesPage'
 import { MyListingsPage } from './pages/MyListingsPage'
 import { NeedsPage } from './pages/NeedsPage'
+import { NewRequestPage } from './pages/NewRequestPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { OfferPage } from './pages/OfferPage'
 import { PublicCreatorPage } from './pages/PublicCreatorPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { RequestDetailPage } from './pages/RequestDetailPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { VerifyEmailPage } from './pages/VerifyEmailPage'
 
@@ -32,6 +38,15 @@ function ApprovedCreatorOnly({ children }: { children: ReactNode }) {
       <RequireVerifiedEmail action="offer products or services">
         <RequireApprovedCreator>{children}</RequireApprovedCreator>
       </RequireVerifiedEmail>
+    </RequireAuth>
+  )
+}
+
+/** Logged in with a verified email (posting requests, starting conversations). */
+function VerifiedOnly({ action, children }: { action: string; children: ReactNode }) {
+  return (
+    <RequireAuth>
+      <RequireVerifiedEmail action={action}>{children}</RequireVerifiedEmail>
     </RequireAuth>
   )
 }
@@ -52,6 +67,13 @@ export function AppRoutes() {
         <Route path="l/:slug" element={<ListingDetailPage />} />
         <Route path="offer" element={<OfferPage />} />
         <Route path="needs" element={<NeedsPage />} />
+        <Route path="needs/new" element={<VerifiedOnly action="post a request"><NewRequestPage /></VerifiedOnly>} />
+        <Route path="needs/:id" element={<RequireAuth><RequestDetailPage /></RequireAuth>} />
+        <Route path="messages" element={<RequireAuth><MessagesPage /></RequireAuth>} />
+        <Route path="messages/new" element={<VerifiedOnly action="send messages"><MessagesPage newConversation /></VerifiedOnly>} />
+        <Route path="messages/:id" element={<RequireAuth><MessagesPage /></RequireAuth>} />
+        <Route path="creator/requests" element={<ApprovedCreatorOnly><CreatorRequestsPage /></ApprovedCreatorOnly>} />
+        <Route path="creator/requests/:id" element={<ApprovedCreatorOnly><CreatorRequestDetailPage /></ApprovedCreatorOnly>} />
         <Route path="creator/listings" element={<ApprovedCreatorOnly><MyListingsPage /></ApprovedCreatorOnly>} />
         <Route path="creator/listings/new/:type" element={<ApprovedCreatorOnly><NewListingPage /></ApprovedCreatorOnly>} />
         <Route path="creator/listings/:id/edit" element={<ApprovedCreatorOnly><EditListingPage /></ApprovedCreatorOnly>} />
@@ -94,7 +116,9 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <PlaceProvider>
-          <AppRoutes />
+          <UnreadProvider>
+            <AppRoutes />
+          </UnreadProvider>
         </PlaceProvider>
       </AuthProvider>
     </BrowserRouter>

@@ -2,15 +2,14 @@ import { Link } from 'react-router-dom'
 
 import type { CreatorCard as CreatorCardData } from '../types/catalog'
 import { creatorPlace } from '../utils/format'
+import { Avatar } from './Avatar'
 import { VerifiedBadge } from './VerifiedBadge'
 
 export function CreatorCard({ creator }: { creator: CreatorCardData }) {
   const place = creatorPlace(creator)
   return (
     <Link to={`/c/${creator.slug}`} className="creator-card">
-      <span className="avatar" aria-hidden="true">
-        {creator.display_name.charAt(0).toUpperCase()}
-      </span>
+      <Avatar name={creator.display_name} photo={creator.photo_thumbnail} />
       <span className="creator-card-body">
         <strong>{creator.display_name}</strong>
         {creator.is_verified && <VerifiedBadge />}

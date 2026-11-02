@@ -25,6 +25,8 @@ export interface ListingCategory {
 export interface ListingCreator {
   slug: string
   display_name: string
+  /** Square thumbnail, if the creator added a photo. */
+  photo: string | null
   is_verified: boolean
   area: string
   city: string
@@ -160,6 +162,7 @@ export interface ListingQuery {
 export interface CreatorCard {
   slug: string
   display_name: string
+  photo_thumbnail: string | null
   bio: string
   area: string
   city: string

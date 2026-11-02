@@ -202,7 +202,7 @@ describe('HomePage', () => {
 
   it('shows real sections and the first featured categories', async () => {
     api.getCreators.mockResolvedValue(
-      page([{ slug: 'asha-studio', display_name: 'Asha Studio', bio: '', area: 'Kakkanad', city: 'Kochi', is_accepting_orders: true, is_verified: true, listing_count: 2 }]),
+      page([{ slug: 'asha-studio', display_name: 'Asha Studio', photo_thumbnail: null, bio: '', area: 'Kakkanad', city: 'Kochi', is_accepting_orders: true, is_verified: true, listing_count: 2 }]),
     )
     renderAt('/', routes)
 
@@ -212,7 +212,7 @@ describe('HomePage', () => {
     expect(await screen.findByRole('heading', { name: 'Verified creators' })).toBeInTheDocument()
     expect(screen.getByText('2 listings')).toBeInTheDocument()
     expect(lastQuery()).toMatchObject({ ordering: 'featured' })
-    expect(screen.getByRole('link', { name: 'How "I Need…" will work' })).toHaveAttribute('href', '/needs')
+    expect(screen.getByRole('link', { name: 'Post an “I Need…” request' })).toHaveAttribute('href', '/needs/new')
     expect(screen.queryByText(/top sellers|notifications/i)).not.toBeInTheDocument()
   })
 
@@ -240,7 +240,7 @@ describe('OfferPage', () => {
     renderAt('/offer', routes, creator('APPROVED'))
     expect(screen.getByRole('link', { name: 'List a product' })).toHaveAttribute('href', '/creator/listings/new/product')
     expect(screen.getByRole('link', { name: 'List a service' })).toHaveAttribute('href', '/creator/listings/new/service')
-    expect(screen.getByRole('link', { name: 'How it will work' })).toHaveAttribute('href', '/needs')
+    expect(screen.getByRole('link', { name: 'View customer requests' })).toHaveAttribute('href', '/creator/requests')
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
@@ -260,11 +260,11 @@ describe('OfferPage', () => {
 })
 
 describe('NeedsPage', () => {
-  it('explains the feature without any way to submit', () => {
+  it('explains how it works and invites guests to log in', () => {
     renderAt('/needs', <Route path="/needs" element={<NeedsPage />} />)
-    expect(screen.getByRole('status')).toHaveTextContent("isn't available yet")
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Post a request' })).toHaveAttribute('href', '/needs/new')
+    expect(screen.getByRole('heading', { name: 'Creators reply' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login?next=%2Fneeds')
   })
 })
 

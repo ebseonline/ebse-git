@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 
+import { Avatar } from '../components/Avatar'
 import { ListingGrid } from '../components/ListingCard'
 import { PageLoader } from '../components/PageLoader'
 import { VerifiedBadge } from '../components/VerifiedBadge'
 import { parseApiError } from '../services/errors'
 import { useAsync } from '../hooks/useAsync'
+import { useAuth } from '../hooks/useAuth'
 import { getListings } from '../services/catalog'
 import { getPublicCreator } from '../services/creators'
 import type { PublicCreatorProfile } from '../types/creator'
@@ -37,6 +39,7 @@ function CreatorListings({ slug }: { slug: string }) {
 
 export function PublicCreatorPage() {
   const { slug } = useParams()
+  const { user } = useAuth()
   const [state, setState] = useState<State>({ kind: 'loading', slug })
 
   useEffect(() => {
@@ -65,14 +68,17 @@ export function PublicCreatorPage() {
   return (
     <section className="page">
       <div className="creator-header">
-        <div className="avatar" aria-hidden="true">
-          {profile.display_name.charAt(0).toUpperCase()}
-        </div>
+        <Avatar name={profile.display_name} photo={profile.photo_thumbnail} size="large" />
         <div>
           <h1>{profile.display_name}</h1>
           {profile.is_verified && <VerifiedBadge />}
           {location && <p className="muted">{location}</p>}
         </div>
+        {user?.creator_slug !== profile.slug && (
+          <Link to={`/messages/new?creator=${profile.slug}`} className="button creator-header-action">
+            Message
+          </Link>
+        )}
       </div>
 
       {!profile.is_accepting_orders && (
@@ -95,6 +101,22 @@ export function PublicCreatorPage() {
           </div>
         )}
       </dl>
+
+      {profile.portfolio.length > 0 && (
+        <section className="creator-portfolio" aria-labelledby="portfolio">
+          <h2 id="portfolio">Portfolio</h2>
+          <ul className="portfolio-grid">
+            {profile.portfolio.map((item) => (
+              <li key={item.id}>
+                <a href={item.image} target="_blank" rel="noreferrer">
+                  <img src={item.thumbnail} alt={item.caption || `Work by ${profile.display_name}`} loading="lazy" />
+                </a>
+                {item.caption && <p>{item.caption}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <CreatorListings slug={profile.slug} />
     </section>

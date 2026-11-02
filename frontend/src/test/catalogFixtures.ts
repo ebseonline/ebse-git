@@ -14,6 +14,7 @@ export const categories: Category[] = [
 const creator = {
   slug: 'asha-studio',
   display_name: 'Asha Studio',
+  photo: null,
   is_verified: true,
   area: 'Kakkanad',
   city: 'Kochi',

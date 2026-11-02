@@ -12,6 +12,8 @@ export interface User {
   date_joined: string
   is_creator: boolean
   creator_status: CreatorStatus | null
+  /** Public slug of the user's creator profile, if any (to recognise their own listings). */
+  creator_slug: string | null
   is_verified_creator: boolean
 }
 

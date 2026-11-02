@@ -107,9 +107,9 @@ export function HomePage() {
           </div>
           <div className="cta-card">
             <h2>Can't find what you're looking for?</h2>
-            <p>Soon you'll be able to tell creators what you need and receive quotations from them.</p>
-            <Link to="/needs" className="button button-secondary">
-              How "I Need…" will work
+            <p>Tell creators what you need. Verified creators near you send quotations, and you choose.</p>
+            <Link to="/needs/new" className="button button-secondary">
+              Post an “I Need…” request
             </Link>
           </div>
         </div>
