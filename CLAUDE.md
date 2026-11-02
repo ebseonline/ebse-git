@@ -88,9 +88,23 @@ sophisticated recommendations, large advertising system, complex analytics.
   services don't. Services use a starting price + pricing unit, optional years of experience, and
   may be "Online / remote". No product condition (new/used). No free-form price negotiation or
   counter-offers: structured quotations come later.
-- **Not built yet, and never shown as working:** chat/messaging, Buy/Contact/Quote actions,
-  notifications, "top sellers"/ratings. "I Need…" is an explanatory page only. Home shows
-  "Newly added" (staff-featured first) and "Verified creators" instead of popularity claims.
+- **Requests, quotations, messaging (decided 2026-11-02, built):**
+  - "I Need…" requests need a verified email; they expire after 14 days or at the end of the
+    needed-by date. Creators see open requests in categories they have published listings in,
+    within their service radius / same city, or anywhere if "remote is fine"; budget is visible,
+    the customer shows as first name + last initial.
+  - "Customise this" (customisable products) and "Request a quote" (services) are private
+    requests to that listing's creator.
+  - Quotations: one per creator per request, lines base/customisation/travel/delivery/other,
+    valid 1–30 days (default 7). Customer accepts or declines; accepting closes the request and
+    the other quotations. No counter-offers. Accepting does NOT create an order yet.
+  - Messaging: one conversation per customer–creator pair, polling (no WebSockets). Phone
+    numbers (10+ digits) and emails are hidden from the other person and flagged for staff.
+  - Email notifications for new message/request/quotation/acceptance; unread badge in header.
+  - Creators have an optional profile photo and a portfolio (≤12 photos).
+- **Not built yet, and never shown as working:** Buy/checkout, orders, payments, reviews,
+  ratings/"top sellers", rewards, complaints, in-app notification centre. Home shows "Newly
+  added" (staff-featured first) and "Verified creators" instead of popularity claims.
 - **Location (customers):** browser "near me" (with permission, rounded to ~1 km, kept in the
   browser) or a city picked from cities that have listings. Courier and online listings count as
   available everywhere. No maps API.
@@ -134,7 +148,10 @@ sophisticated recommendations, large advertising system, complex analytics.
   - `creators`: `CreatorProfile` + approval lifecycle in `services.py`, admin actions.
   - `catalog`: `Category`, `Listing` + `ProductDetails`/`ServiceDetails`, `ListingImage`;
     rules in `services.py`, public queries (visibility, search, filters, distance) in
-    `selectors.py`, upload processing in `images.py`.
+    `selectors.py`. Shared image pipeline: `core/images.py`.
+  - `requirements` ("I Need…" requests; creator matching in `selectors.py`), `quotations`
+    (structured quotes + lines), `messaging` (conversations, messages, contact masking).
+    Notification emails: `core/notifications.py` (sent after commit).
 - Business rules live in each app's `services.py`; views and the admin call them.
 - **Frontend:** React + TypeScript + Vite, React Router, Axios (`frontend/`). Structure:
   `src/components`, `src/layouts`, `src/pages`, `src/services`, `src/hooks`, `src/types`,
@@ -200,7 +217,7 @@ venv/Scripts/python.exe manage.py makemigrations --check --dry-run
 venv/Scripts/python.exe manage.py migrate
 venv/Scripts/python.exe manage.py check_user_uniqueness   # read-only, before migrating an existing DB
 venv/Scripts/python.exe manage.py seed_categories --dry-run   # then without --dry-run; idempotent
-venv/Scripts/python.exe manage.py spectacular --validate --fail-on-warn > /dev/null
+PYTHONIOENCODING=utf-8 venv/Scripts/python.exe manage.py spectacular --validate --fail-on-warn > /dev/null
 
 # frontend (from frontend/)
 npm run dev

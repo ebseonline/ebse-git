@@ -188,7 +188,12 @@ Not built. Kept possible by: orders storing an explicit breakdown (subtotal, cha
 discount, total), so a future `RewardLedger` (points earned/spent per user, referencing orders)
 can be added without changing existing tables.
 
-## 7. ⚠ Open decisions for later phases
+## 7. Open decisions for later phases
+
+> Resolved 2026-11-02 and implemented: 2 (customise = private request), 4 (who sees a request,
+> budget visible), 5 (contact details hidden + flagged), 6 (availability = switch). Still open:
+> 1 (multi-creator checkout and fee), 3 (order completion rules), 7 (creator earnings).
+
 
 These don't block phase 1, but each must be answered before its phase starts.
 

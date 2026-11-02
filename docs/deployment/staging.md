@@ -101,7 +101,8 @@ link works.
      fix before deploying.
 3. **Set the Render variables** (1.2) and the build command (1.3).
 4. **Deploy the API.** The build runs the migrations:
-   `users.0002`, `token_blacklist.*`, `creators.0001`, `catalog.0001`. All of them only add
+   `users.0002`, `token_blacklist.*`, `creators.0001–0002`, `catalog.0001`,
+   `requirements.0001`, `quotations.0001–0002`, `messaging.0001–0003`. All of them only add
    tables, columns or constraints; none deletes or rewrites existing data.
 5. **Seed categories** against staging, dry run first:
    ```bash
@@ -140,6 +141,19 @@ Creator and listings:
 - [ ] Create a service with "Online / remote", publish without a photo.
 - [ ] Image URLs start with `https://<project-ref>.supabase.co/storage/v1/object/public/…` and
       the files are visible in the Supabase bucket under `listings/<listing-id>/`.
+
+Requests, quotations and messages (use two accounts, e.g. two browsers):
+- [ ] Customer: on a customisable product, "Customise this" → send. The creator gets the
+      request in Requests and in Messages; the email appears in the Render logs.
+- [ ] Customer: post a general "I Need…" request near the creator. It appears in the
+      creator's Requests with an approximate distance.
+- [ ] Creator: send a quotation (several lines). Customer sees it on the request and in
+      Messages, with the unread badge in the header; accept it. The request shows
+      "Quotation accepted" and the creator is emailed.
+- [ ] A message containing a phone number shows "[contact details hidden]" to both sides;
+      Django Admin › Messages (filter "contains contact info") shows the original.
+- [ ] Creator: add a profile photo and portfolio photos (stored in the Supabase bucket);
+      they show on the public profile.
 
 **Image persistence (the reason for object storage):**
 - [ ] Note a listing's image URL. In Render, click **Manual Deploy → Clear build cache & deploy**.
