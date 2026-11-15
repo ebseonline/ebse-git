@@ -1,0 +1,6 @@
+{% autoescape off %}This is a test email from EBSE (delivery: {{ delivery }}).
+
+If you can read this, EBSE can send verification and password-reset emails.
+
+- The EBSE team
+{% endautoescape %}

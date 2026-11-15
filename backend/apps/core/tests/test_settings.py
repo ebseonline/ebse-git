@@ -33,11 +33,16 @@ print(json.dumps({
 """
 
 
+# Cleared unless a test sets them, so values in backend/.env don't leak into the probes.
+EMAIL_ENV = ("EMAIL_DELIVERY", "DEFAULT_FROM_EMAIL", "EMAIL_REPLY_TO", "EMAIL_HOST", "EMAIL_PORT",
+             "EMAIL_HOST_USER", "EMAIL_HOST_PASSWORD", "EMAIL_USE_TLS", "BREVO_API_KEY")
+
+
 def load_settings(**env):
     full_env = {**os.environ, "DJANGO_SECRET_KEY": "test-only-secret", **env}
     for name in ("DJANGO_ALLOWED_HOSTS", "DJANGO_CSRF_TRUSTED_ORIGINS", "DJANGO_CORS_ALLOWED_ORIGINS",
                  "DJANGO_SECURE_SSL_REDIRECT", "DJANGO_SECURE_HSTS_SECONDS", "NUM_PROXIES",
-                 "DJANGO_EMAIL_BACKEND"):
+                 *EMAIL_ENV):
         if name not in env:
             full_env[name] = ""  # an empty value wins over backend/.env (dotenv doesn't override)
     result = subprocess.run(
@@ -53,16 +58,17 @@ def load_settings(**env):
 
 class SettingsTests(SimpleTestCase):
     def test_local_debug(self):
-        s = load_settings(DJANGO_DEBUG="True", NUM_PROXIES="0", DJANGO_EMAIL_BACKEND="django.core.mail.backends.console.EmailBackend")
+        s = load_settings(DJANGO_DEBUG="True", NUM_PROXIES="0")
         self.assertTrue(s["DEBUG"])
         self.assertFalse(s["SESSION_COOKIE_SECURE"])
         self.assertIsNone(s["SECURE_PROXY_SSL_HEADER"])
         self.assertIn("http://localhost:5173", s["CORS_ALLOWED_ORIGINS"])
         self.assertIn("rest_framework.authentication.SessionAuthentication", s["AUTH"])
         self.assertEqual(s["DOCS_PERMISSIONS"], ["rest_framework.permissions.AllowAny"])
+        self.assertEqual(s["MAIL_BACKEND"], "apps.core.mail.ReadableConsoleEmailBackend")
 
     def test_staging_defaults_are_safe(self):
-        s = load_settings(DJANGO_DEBUG="False", NUM_PROXIES="1", DJANGO_EMAIL_BACKEND="django.core.mail.backends.console.EmailBackend")
+        s = load_settings(DJANGO_DEBUG="False", NUM_PROXIES="1")
         self.assertFalse(s["DEBUG"])
         # Nothing set → behaves like before (no host lock-out, no forced redirect, no HSTS).
         self.assertEqual(s["ALLOWED_HOSTS"], ["*"])
@@ -87,14 +93,16 @@ class SettingsTests(SimpleTestCase):
             DJANGO_CORS_ALLOWED_ORIGINS="https://ebse.vercel.app",
             DJANGO_SECURE_SSL_REDIRECT="True",
             DJANGO_SECURE_HSTS_SECONDS="3600",
-            DJANGO_EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+            EMAIL_DELIVERY="brevo",
+            BREVO_API_KEY="test-brevo-key",
+            DEFAULT_FROM_EMAIL="EBSE <team@example.com>",
         )
         self.assertEqual(s["ALLOWED_HOSTS"], ["ebse-api.onrender.com", "localhost"])
         self.assertEqual(s["CSRF_TRUSTED_ORIGINS"], ["https://ebse-api.onrender.com"])
         self.assertEqual(s["CORS_ALLOWED_ORIGINS"], ["https://ebse.vercel.app"])
         self.assertTrue(s["SECURE_SSL_REDIRECT"])
         self.assertEqual(s["SECURE_HSTS_SECONDS"], 3600)
-        self.assertEqual(s["MAIL_BACKEND"], "django.core.mail.backends.smtp.EmailBackend")
+        self.assertEqual(s["MAIL_BACKEND"], "apps.core.mail.BrevoEmailBackend")
 
 
 S3_ENV = {
@@ -124,7 +132,7 @@ print(json.dumps({
 
 
 def run_probe(probe, **env):
-    full_env = {**os.environ, "DJANGO_SECRET_KEY": "test-only-secret", "DJANGO_EMAIL_BACKEND": "", **env}
+    full_env = {**os.environ, "DJANGO_SECRET_KEY": "test-only-secret", **{n: "" for n in EMAIL_ENV}, **env}
     return subprocess.run([sys.executable, "-c", probe], cwd=BACKEND_DIR, env=full_env, capture_output=True, text=True)
 
 
@@ -157,3 +165,64 @@ class MediaStorageSettingsTests(SimpleTestCase):
 
     def test_unknown_storage_is_rejected(self):
         self.assertNotEqual(run_probe(MEDIA_PROBE, MEDIA_STORAGE="ftp").returncode, 0)
+
+
+EMAIL_PROBE = """
+import json, django, os
+os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
+django.setup()
+from django.conf import settings
+from django.core.mail import mailers
+mailer = mailers.default
+options = settings.MAILERS["default"].get("OPTIONS", {})
+print(json.dumps({
+    "backend": type(mailer).__module__ + "." + type(mailer).__qualname__,
+    "host": options.get("host"),
+    "port": options.get("port"),
+    "username": options.get("username"),
+    "use_tls": options.get("use_tls"),
+    "password_ok": options.get("password") == "abcdefghijklmnop",
+    "reply_to": settings.EMAIL_REPLY_TO,
+}))
+"""
+
+
+class EmailSettingsTests(SimpleTestCase):
+    def test_gmail_smtp(self):
+        result = run_probe(
+            EMAIL_PROBE,
+            EMAIL_DELIVERY="smtp",
+            DEFAULT_FROM_EMAIL="EBSE <team@example.com>",
+            EMAIL_HOST_USER="team@example.com",
+            EMAIL_HOST_PASSWORD="abcd efgh ijkl mnop",  # as Gmail displays app passwords
+            EMAIL_REPLY_TO="team@example.com",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout.strip().splitlines()[-1])
+        self.assertEqual(data["backend"], "django.core.mail.backends.smtp.EmailBackend")
+        self.assertEqual((data["host"], data["port"], data["use_tls"]), ("smtp.gmail.com", 587, True))
+        self.assertEqual(data["username"], "team@example.com")
+        self.assertTrue(data["password_ok"])
+        self.assertEqual(data["reply_to"], ["team@example.com"])
+        self.assertNotIn("abcd", result.stdout)
+
+    def test_brevo(self):
+        result = run_probe(EMAIL_PROBE, EMAIL_DELIVERY="brevo", BREVO_API_KEY="test-brevo-key",
+                           DEFAULT_FROM_EMAIL="EBSE <team@example.com>")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout.strip().splitlines()[-1])
+        self.assertEqual(data["backend"], "apps.core.mail.BrevoEmailBackend")
+        self.assertNotIn("test-brevo-key", result.stdout)
+
+    def test_missing_values_fail_at_startup_and_are_named(self):
+        result = run_probe(EMAIL_PROBE, EMAIL_DELIVERY="smtp", EMAIL_HOST_USER="team@example.com")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("DEFAULT_FROM_EMAIL", result.stderr)
+        self.assertIn("EMAIL_HOST_PASSWORD", result.stderr)
+
+        result = run_probe(EMAIL_PROBE, EMAIL_DELIVERY="brevo", DEFAULT_FROM_EMAIL="EBSE <team@example.com>")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("BREVO_API_KEY", result.stderr)
+
+    def test_unknown_delivery_is_rejected(self):
+        self.assertNotEqual(run_probe(EMAIL_PROBE, EMAIL_DELIVERY="carrier-pigeon").returncode, 0)

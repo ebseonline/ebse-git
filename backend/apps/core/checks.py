@@ -28,7 +28,7 @@ def check_dev_email_backend(app_configs, **kwargs):
                 checks.Error(
                     f"Your MAILERS setting uses a development-only email backend in the {alias!r} entry "
                     f"({config['BACKEND']}).",
-                    hint="Set DJANGO_EMAIL_BACKEND to a production email backend, otherwise email will not be sent.",
+                    hint="Set EMAIL_DELIVERY to smtp or brevo (see docs/deployment/staging.md), otherwise email will not be sent.",
                     id="core.E001",
                 )
             )

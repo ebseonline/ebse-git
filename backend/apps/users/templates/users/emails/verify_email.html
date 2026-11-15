@@ -1,0 +1,8 @@
+{% extends "core/emails/base.html" %}
+{% block content %}
+<p style="margin:0 0 12px;">Hi {{ user.first_name|default:user.username }},</p>
+<p style="margin:0 0 12px;">Welcome to EBSE. Please confirm your email address to finish creating your account.</p>
+{% include "core/emails/button.html" with label="Confirm my email" %}
+<p style="margin:0;">The link is valid for {{ valid_days }} day{{ valid_days|pluralize }}.</p>
+{% endblock %}
+{% block footer %}If you didn't create an EBSE account, you can ignore this email.{% endblock %}

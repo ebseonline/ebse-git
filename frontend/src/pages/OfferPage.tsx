@@ -1,45 +1,140 @@
-import type { ReactNode } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { Alert } from '../components/Alert'
 import { useAuth } from '../hooks/useAuth'
+import { useSubmit } from '../hooks/useSubmit'
+import { resendVerificationEmail } from '../services/auth'
 import type { User } from '../types/auth'
 
-/** What this visitor still has to do before they can list something, with the link to do it. */
-function nextStep(user: User | null): { message: ReactNode; to: string; action: string } | null {
-  if (!user) {
-    return {
-      message: 'Log in or create an EBSE account to start. Anyone can browse; only approved creators can list.',
-      to: `/login?next=${encodeURIComponent('/offer')}`,
-      action: 'Log in or sign up',
-    }
+type StepState = 'done' | 'current' | 'todo'
+
+interface Step {
+  title: string
+  state: StepState
+  /** Shown under the current step. */
+  detail?: string
+  action?: { to: string; label: string }
+  resendEmail?: boolean
+}
+
+/** The path from visitor to selling, and how far this user has come. */
+function sellerSteps(user: User | null): Step[] {
+  const status = user?.creator_status ?? null
+  const done = [
+    Boolean(user),
+    Boolean(user?.is_email_verified),
+    Boolean(user?.is_creator),
+    Boolean(user?.is_verified_creator),
+  ]
+  const current = done.indexOf(false)
+  const state = (index: number): StepState => (done[index] ? 'done' : index === current ? 'current' : 'todo')
+
+  const approval: Step = { title: 'Get approved by EBSE', state: state(3) }
+  if (status === 'PENDING_REVIEW') {
+    approval.detail = 'EBSE is reviewing your creator profile. We will email you as soon as it is approved.'
+    approval.action = { to: '/creator', label: 'View status' }
+  } else if (status === 'REJECTED') {
+    approval.detail = 'Your profile needs a few changes. See the note from EBSE, update it and submit it again.'
+    approval.action = { to: '/creator', label: 'Update my profile' }
+  } else if (status === 'SUSPENDED') {
+    approval.detail = 'Your creator profile is suspended, so you can’t add or change listings.'
+    approval.action = { to: '/creator', label: 'View details' }
+  } else {
+    approval.detail = 'Fill in your area, service radius and how customers get your work, then submit it for review.'
+    approval.action = { to: '/creator', label: 'Finish and submit my profile' }
   }
-  if (!user.is_email_verified) {
-    return { message: 'Verify your email address first (see the banner above).', to: '/account', action: 'My account' }
+
+  return [
+    {
+      title: 'Create your EBSE account',
+      state: state(0),
+      detail: 'The same account you shop with. Anyone can browse; only approved creators can list.',
+      action: { to: `/register?next=${encodeURIComponent('/offer')}`, label: 'Sign up' },
+    },
+    {
+      title: 'Verify your email address',
+      state: state(1),
+      detail: user ? `We sent a link to ${user.email}. Open it to verify your address.` : undefined,
+      resendEmail: true,
+    },
+    {
+      title: 'Create your creator profile',
+      state: state(2),
+      detail: 'Your name or business name, what you do and where you work. It takes a few minutes.',
+      action: { to: '/become-creator', label: 'Become a Creator' },
+    },
+    approval,
+    {
+      title: 'Add your products and services',
+      state: current === -1 ? 'current' : 'todo',
+      detail: 'Published listings go live straight away.',
+    },
+  ]
+}
+
+function ResendEmailButton() {
+  const { submitting, error, run } = useSubmit()
+  const [sent, setSent] = useState(false)
+  if (sent) return <span className="muted">Email sent. Check your inbox and spam folder.</span>
+
+  const resend = async () => {
+    const result = await run(async () => {
+      await resendVerificationEmail()
+      return true
+    })
+    if (result) setSent(true)
   }
-  if (!user.is_creator) {
-    return {
-      message: 'Create your creator profile first. It takes a few minutes and is reviewed by EBSE.',
-      to: '/become-creator',
-      action: 'Become a Creator',
-    }
-  }
-  switch (user.creator_status) {
-    case 'APPROVED':
-      return null
-    case 'PENDING_REVIEW':
-      return { message: 'Your creator profile is being reviewed. You can list as soon as it is approved.', to: '/creator', action: 'View status' }
-    case 'SUSPENDED':
-      return { message: 'Your creator profile is suspended, so you can’t add or change listings.', to: '/creator', action: 'View details' }
-    default:
-      return { message: 'Finish your creator profile and submit it for review to start listing.', to: '/creator', action: 'Go to my creator profile' }
-  }
+  return (
+    <>
+      <button type="button" className="button button-small" onClick={resend} disabled={submitting}>
+        {submitting ? 'Sending…' : 'Resend verification email'}
+      </button>
+      {error && <span className="field-error">{error.message}</span>}
+    </>
+  )
+}
+
+const STATE_LABEL: Record<StepState, string> = { done: 'Done', current: 'Next step', todo: 'Later' }
+
+function SellerChecklist({ user }: { user: User | null }) {
+  const steps = sellerSteps(user)
+  return (
+    <section className="panel seller-steps" aria-labelledby="seller-steps-title">
+      <h2 id="seller-steps-title">Your steps to start selling</h2>
+      <ol className="checklist">
+        {steps.map((step, index) => (
+          <li key={step.title} className={`checklist-item checklist-${step.state}`}>
+            <span className="checklist-marker" aria-hidden="true">
+              {step.state === 'done' ? '✓' : index + 1}
+            </span>
+            <div className="checklist-body">
+              <strong>{step.title}</strong>
+              <span className="visually-hidden"> ({STATE_LABEL[step.state]})</span>
+              {step.state === 'current' && (
+                <>
+                  {step.detail && <p>{step.detail}</p>}
+                  <div className="checklist-actions">
+                    {step.action && (
+                      <Link to={step.action.to} className="button button-small">
+                        {step.action.label}
+                      </Link>
+                    )}
+                    {step.resendEmail && <ResendEmailButton />}
+                    {index === 0 && <Link to={`/login?next=${encodeURIComponent('/offer')}`}>I already have an account</Link>}
+                  </div>
+                </>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
 }
 
 export function OfferPage() {
   const { user, status } = useAuth()
-  const step = status === 'loading' ? null : nextStep(user)
-  const canList = status === 'authenticated' && step === null
+  const canList = status === 'authenticated' && Boolean(user?.is_verified_creator)
 
   const options = [
     {
@@ -61,22 +156,17 @@ export function OfferPage() {
       <h1>Sell or offer a service</h1>
       <p className="lead">Reach customers on EBSE with the same account you shop with.</p>
 
-      {step && (
-        <Alert tone="info">
-          {step.message} <Link to={step.to}>{step.action}</Link>
-        </Alert>
-      )}
+      {status !== 'loading' && !canList && <SellerChecklist user={user} />}
 
       <div className="option-grid">
         {options.map((option) => (
           <div key={option.title} className="option-card">
             <h2>{option.title}</h2>
             <p>{option.text}</p>
-            {canList && (
-              <Link to={option.to} className="button">
-                {option.action}
-              </Link>
-            )}
+            {/* Not approved yet? The page itself sends them to the step they still need. */}
+            <Link to={option.to} className="button">
+              {option.action}
+            </Link>
           </div>
         ))}
         <div className="option-card">
@@ -87,9 +177,9 @@ export function OfferPage() {
               View customer requests
             </Link>
           ) : (
-            <Link to="/needs" className="button button-secondary">
+            <a href="#how-requests-work" className="button button-secondary">
               How requests work
-            </Link>
+            </a>
           )}
         </div>
       </div>
@@ -99,6 +189,38 @@ export function OfferPage() {
           <Link to="/creator/listings">Manage my listings</Link>
         </p>
       )}
+
+      <section id="how-requests-work" className="section-block" aria-labelledby="how-requests-title">
+        <h2 id="how-requests-title">How customer requests work</h2>
+        <ol className="steps steps-compact">
+          <li className="step">
+            <span className="step-number" aria-hidden="true">1</span>
+            <h3>Customers ask</h3>
+            <p>
+              They post an “I Need…” request with a budget and date, or ask you directly with “Customise this” or
+              “Request a quote” on your listing.
+            </p>
+          </li>
+          <li className="step">
+            <span className="step-number" aria-hidden="true">2</span>
+            <h3>You see matching requests</h3>
+            <p>
+              Requests in the categories you list in, within your service radius or city (or anywhere, if the
+              customer is fine with remote work).
+            </p>
+          </li>
+          <li className="step">
+            <span className="step-number" aria-hidden="true">3</span>
+            <h3>Send a quotation</h3>
+            <p>Itemised: base price, customisation, travel and delivery, valid for up to 30 days.</p>
+          </li>
+          <li className="step">
+            <span className="step-number" aria-hidden="true">4</span>
+            <h3>The customer chooses</h3>
+            <p>You get an email when your quotation is accepted, and you can talk it through in Messages.</p>
+          </li>
+        </ol>
+      </section>
     </section>
   )
 }

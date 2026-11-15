@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ subject }}</title>
+</head>
+<body style="margin:0;padding:0;background:#f4f5fa;font-family:Segoe UI,Helvetica,Arial,sans-serif;color:#1b1f33;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5fa;padding:24px 12px;">
+  <tr>
+    <td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px;border-top:4px solid #a78d02;">
+        <tr>
+          <td style="padding:24px 28px 8px;">
+            <a href="{{ frontend_url }}" style="text-decoration:none;color:#0b1257;font-size:22px;font-weight:700;letter-spacing:1px;">EBSE</a>
+            <div style="color:#5a5f73;font-size:12px;">Everyone Buys. Everyone Sells.</div>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:8px 28px 24px;font-size:15px;line-height:1.55;">
+            {% block content %}{% endblock %}
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:16px 28px;border-top:1px solid #e3e5ee;color:#5a5f73;font-size:12px;line-height:1.5;">
+            {% block footer %}You received this email because you have an EBSE account.{% endblock %}<br>
+            EBSE &middot; Turning Skills into Opportunities.
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

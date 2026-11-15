@@ -1,0 +1,6 @@
+{% extends "core/emails/base.html" %}
+{% block content %}
+<p style="margin:0 0 12px;">This is a test email from EBSE (delivery: <strong>{{ delivery }}</strong>).</p>
+<p style="margin:0;">If you can read this, EBSE can send verification and password-reset emails.</p>
+{% endblock %}
+{% block footer %}Sent by the send_test_email command.{% endblock %}

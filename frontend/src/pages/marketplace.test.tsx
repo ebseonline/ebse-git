@@ -5,6 +5,7 @@ import { Route } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { RequireApprovedCreator, RequireAuth, RequireVerifiedEmail } from '../components/guards'
+import * as auth from '../services/auth'
 import * as catalog from '../services/catalog'
 import { categories, page, productCard, productDetail, serviceCard } from '../test/catalogFixtures'
 import { makeAuth, makePlace, makeUser, renderAt } from '../test/renderWithAuth'
@@ -16,7 +17,12 @@ import { NeedsPage } from './NeedsPage'
 import { OfferPage } from './OfferPage'
 
 vi.mock('../services/catalog')
+vi.mock('../services/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/auth')>()),
+  resendVerificationEmail: vi.fn(),
+}))
 const api = vi.mocked(catalog)
+const resendVerificationEmail = vi.mocked(auth.resendVerificationEmail)
 
 function httpError(status: number, data: unknown = {}) {
   const config = { headers: {} } as InternalAxiosRequestConfig
@@ -241,21 +247,44 @@ describe('OfferPage', () => {
     expect(screen.getByRole('link', { name: 'List a product' })).toHaveAttribute('href', '/creator/listings/new/product')
     expect(screen.getByRole('link', { name: 'List a service' })).toHaveAttribute('href', '/creator/listings/new/service')
     expect(screen.getByRole('link', { name: 'View customer requests' })).toHaveAttribute('href', '/creator/requests')
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Your steps to start selling' })).not.toBeInTheDocument()
   })
 
   it.each([
-    ['a guest', makeAuth(), 'Log in or sign up', '/login?next=%2Foffer'],
-    ['an unverified user', makeAuth({ status: 'authenticated', user: makeUser({ is_email_verified: false }) }), 'My account', '/account'],
-    ['a customer', makeAuth({ status: 'authenticated', user: makeUser() }), 'Become a Creator', '/become-creator'],
-    ['a pending creator', creator('PENDING_REVIEW'), 'View status', '/creator'],
-    ['a draft creator', creator('DRAFT'), 'Go to my creator profile', '/creator'],
-    ['a suspended creator', creator('SUSPENDED'), 'View details', '/creator'],
-  ])('guides %s to the next step without listing actions', (_who, auth, action, href) => {
+    ['a guest', makeAuth(), 'Create your EBSE account', 'Sign up', '/register?next=%2Foffer'],
+    ['a customer', makeAuth({ status: 'authenticated', user: makeUser() }), 'Create your creator profile', 'Become a Creator', '/become-creator'],
+    ['a draft creator', creator('DRAFT'), 'Get approved by EBSE', 'Finish and submit my profile', '/creator'],
+    ['a pending creator', creator('PENDING_REVIEW'), 'Get approved by EBSE', 'View status', '/creator'],
+    ['a rejected creator', creator('REJECTED'), 'Get approved by EBSE', 'Update my profile', '/creator'],
+    ['a suspended creator', creator('SUSPENDED'), 'Get approved by EBSE', 'View details', '/creator'],
+  ])('shows %s the next step to start selling', (_who, auth, step, action, href) => {
     renderAt('/offer', routes, auth)
-    expect(within(screen.getByRole('status')).getByRole('link', { name: action })).toHaveAttribute('href', href)
-    expect(screen.queryByRole('link', { name: 'List a product' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'List a service' })).not.toBeInTheDocument()
+    const current = screen.getByText(step).closest('li')!
+    expect(current).toHaveClass('checklist-current')
+    expect(within(current).getByRole('link', { name: action })).toHaveAttribute('href', href)
+    // The listing buttons stay clickable; the listing pages send people to the step they still need.
+    expect(screen.getByRole('link', { name: 'List a product' })).toHaveAttribute('href', '/creator/listings/new/product')
+    expect(screen.getByRole('link', { name: 'List a service' })).toHaveAttribute('href', '/creator/listings/new/service')
+  })
+
+  it('lets an unverified user resend the verification email from the checklist', async () => {
+    resendVerificationEmail.mockResolvedValue(undefined)
+    renderAt('/offer', routes, makeAuth({ status: 'authenticated', user: makeUser({ is_email_verified: false }) }))
+    const current = screen.getByText('Verify your email address').closest('li')!
+    expect(current).toHaveClass('checklist-current')
+    expect(within(current).getByText(/asha@example.com/)).toBeInTheDocument()
+    await userEvent.click(within(current).getByRole('button', { name: 'Resend verification email' }))
+    expect(await within(current).findByText(/Email sent/)).toBeInTheDocument()
+    expect(resendVerificationEmail).toHaveBeenCalledTimes(1)
+  })
+
+  it('explains customer requests on the same page', () => {
+    renderAt('/offer', routes, makeAuth())
+    expect(screen.getByRole('link', { name: 'How requests work' })).toHaveAttribute('href', '#how-requests-work')
+    expect(screen.getByRole('heading', { name: 'How customer requests work' }).closest('section')).toHaveAttribute(
+      'id',
+      'how-requests-work',
+    )
   })
 })
 

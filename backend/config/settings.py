@@ -228,14 +228,51 @@ elif MEDIA_STORAGE != "local":
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
-# Console backend by default: emails (incl. verification/reset links) are printed to the logs.
+# EMAIL_DELIVERY picks how emails (verification, password reset, notifications) are sent:
+#   console (default) printed to the server log, nothing is sent. Development only.
+#   smtp    an SMTP server, e.g. Gmail with an app password. Local use: Render's free plan
+#           blocks outgoing SMTP.
+#   brevo   Brevo's HTTPS API. Works on Render.
 
-MAILERS = {
-    'default': {
-        'BACKEND': env_str("DJANGO_EMAIL_BACKEND", "apps.core.mail.ReadableConsoleEmailBackend"),
-    },
-}
+EMAIL_DELIVERY = env_str("EMAIL_DELIVERY", "console").lower()
 DEFAULT_FROM_EMAIL = env_str("DEFAULT_FROM_EMAIL", "EBSE <no-reply@localhost>")
+# Where replies to EBSE emails go (optional), e.g. the team's mailbox.
+EMAIL_REPLY_TO = env_list("EMAIL_REPLY_TO")
+_email_timeout = env_int("EMAIL_TIMEOUT", 10)
+
+
+def _require_email_settings(*names):
+    missing = [name for name in names if not env_str(name)]
+    if missing:
+        raise ImproperlyConfigured(f"EMAIL_DELIVERY={EMAIL_DELIVERY} requires: {', '.join(missing)}.")
+
+
+if EMAIL_DELIVERY == "console":
+    _mailer = {"BACKEND": "apps.core.mail.ReadableConsoleEmailBackend"}
+elif EMAIL_DELIVERY == "smtp":
+    _require_email_settings("DEFAULT_FROM_EMAIL", "EMAIL_HOST_USER", "EMAIL_HOST_PASSWORD")
+    _mailer = {
+        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "OPTIONS": {
+            "host": env_str("EMAIL_HOST", "smtp.gmail.com"),
+            "port": env_int("EMAIL_PORT", 587),
+            "username": env_str("EMAIL_HOST_USER"),
+            # Gmail shows app passwords in groups of four; the spaces are not part of it.
+            "password": env_str("EMAIL_HOST_PASSWORD").replace(" ", ""),
+            "use_tls": env_bool("EMAIL_USE_TLS", True),
+            "timeout": _email_timeout,
+        },
+    }
+elif EMAIL_DELIVERY == "brevo":
+    _require_email_settings("DEFAULT_FROM_EMAIL", "BREVO_API_KEY")
+    _mailer = {
+        "BACKEND": "apps.core.mail.BrevoEmailBackend",
+        "OPTIONS": {"api_key": env_str("BREVO_API_KEY"), "timeout": _email_timeout},
+    }
+else:
+    raise ImproperlyConfigured("EMAIL_DELIVERY must be 'console', 'smtp' or 'brevo'.")
+
+MAILERS = {"default": _mailer}
 
 
 # CORS

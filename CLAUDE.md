@@ -73,8 +73,13 @@ sophisticated recommendations, large advertising system, complex analytics.
   localStorage for MVP behind one storage module, designed to move to an HttpOnly cookie once
   EBSE has its own domain.
 - **Email verification** is required before: becoming a Creator, placing an order, sending
-  messages, posting an "I Need…" requirement. Email delivery is env-configurable; console backend
-  for dev/staging, no paid provider yet.
+  messages, posting an "I Need…" requirement.
+- **Email delivery (decided 2026-11-15):** `EMAIL_DELIVERY` = `console` (default, printed to the
+  log) | `smtp` (Gmail + app password; local only, Render's free plan blocks SMTP) | `brevo` (HTTPS
+  API, free 300/day; staging). Sender `EBSE <ebseonline.in@gmail.com>`, replies to the same
+  mailbox; no own domain yet. Emails are plain text + branded HTML (`core/emailing.py`,
+  `core/emails/base.html`). Creators are emailed on approve/reject/suspend/reinstate; staff on
+  submission for review. `manage.py send_test_email <to>` checks the setup.
 - **Verified Creator badge** = creator approved by admin. `is_accepting_orders` boolean =
   availability. Creator location = area, city, pincode, approximate lat/lng; no street address.
 - **Tooling:** drf-spectacular for API docs; Vitest for frontend tests.
@@ -217,6 +222,7 @@ venv/Scripts/python.exe manage.py makemigrations --check --dry-run
 venv/Scripts/python.exe manage.py migrate
 venv/Scripts/python.exe manage.py check_user_uniqueness   # read-only, before migrating an existing DB
 venv/Scripts/python.exe manage.py seed_categories --dry-run   # then without --dry-run; idempotent
+venv/Scripts/python.exe manage.py send_test_email you@example.com   # checks EMAIL_DELIVERY settings
 PYTHONIOENCODING=utf-8 venv/Scripts/python.exe manage.py spectacular --validate --fail-on-warn > /dev/null
 
 # frontend (from frontend/)

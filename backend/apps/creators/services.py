@@ -5,12 +5,14 @@ PENDING_REVIEW → REJECTED → (edit) → PENDING_REVIEW
 APPROVED ⇄ SUSPENDED
 """
 
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
 
 from apps.core.exceptions import DomainError, InvalidStatusTransition
 from apps.core.images import process_image
+from apps.core.notifications import notify
 from apps.core.permissions import get_creator_profile
 
 from .models import MAX_PORTFOLIO_ITEMS, CreatorProfile, PortfolioItem
@@ -102,7 +104,21 @@ def submit_for_review(profile):
     profile.approval_status = Status.PENDING_REVIEW
     profile.submitted_at = timezone.now()
     profile.save(update_fields=["approval_status", "submitted_at", "updated_at"])
+    _tell_staff_about_review(profile)
     return profile
+
+
+def _tell_staff_about_review(profile):
+    """Staff approve creators in Django Admin, so they need to know a profile is waiting."""
+    for staff in get_user_model().objects.filter(is_staff=True, is_active=True):
+        notify(
+            staff,
+            subject=f"Creator profile to review: {profile.display_name}",
+            lines=[
+                f"{profile.display_name} ({profile.city}) submitted their creator profile for review.",
+                "Approve or reject it in Django Admin › Creator profiles.",
+            ],
+        )
 
 
 def approve(profile, admin_user):
@@ -227,4 +243,34 @@ def _review(profile, admin_user, allowed_from, target, *, note):
     profile.save(
         update_fields=["approval_status", "reviewed_by", "reviewed_at", "review_note", "updated_at"]
     )
+    reinstated = target == Status.APPROVED and Status.SUSPENDED in allowed_from
+    _tell_creator_about_review(profile, "REINSTATED" if reinstated else target, note)
     return profile
+
+
+# Email to the creator after a review decision, by new status ("REINSTATED" = suspended → approved).
+REVIEW_EMAILS = {
+    Status.APPROVED: (
+        "Your creator profile is approved",
+        "Your creator profile is approved and now shows the Verified Creator badge. You can add "
+        "products and services and reply to customer requests.",
+    ),
+    Status.REJECTED: (
+        "Your creator profile needs changes",
+        "Your creator profile wasn't approved yet. Please update it and submit it again.",
+    ),
+    Status.SUSPENDED: (
+        "Your creator profile is suspended",
+        "Your creator profile is suspended, so your listings are hidden for now.",
+    ),
+    "REINSTATED": (
+        "Your creator profile is active again",
+        "Your creator profile is active again and your published listings are visible.",
+    ),
+}
+
+
+def _tell_creator_about_review(profile, outcome, note):
+    subject, line = REVIEW_EMAILS[outcome]
+    lines = [line, f"Note from EBSE: {note}"] if note else [line]
+    notify(profile.user, subject=subject, lines=lines, path="/creator", action="Open my creator dashboard")

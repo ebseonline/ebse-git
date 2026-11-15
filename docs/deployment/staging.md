@@ -8,9 +8,12 @@ done to staging yet: every step below needs the owner's go-ahead.
 | API (Django) | Render web service | Root directory `backend` |
 | Database | Supabase PostgreSQL | Existing staging database |
 | Uploaded images | Supabase Storage bucket | S3-compatible; survives Render redeploys |
+| Emails | Brevo (HTTPS API) | Render's free plan blocks SMTP, so Gmail SMTP can't be used there |
 | Web app (React) | Vercel | Root directory `frontend` |
 
-Local development is unchanged: local Postgres, images in `backend/media/`, no storage keys.
+Local development: local Postgres, images in `backend/media/`, no storage keys. Email locally is
+either printed to the `runserver` log (default) or sent through Gmail SMTP with an app password
+(`EMAIL_DELIVERY=smtp`, see `backend/.env.example`).
 
 ---
 
@@ -40,7 +43,34 @@ Values you now have:
 If `MEDIA_STORAGE=s3` and any of these is missing, the API refuses to start and names the
 missing variable. That is deliberate: it can't silently fall back to disk and lose images.
 
-### 1.2 Render (API) environment variables
+### 1.2 Brevo (emails)
+
+Verification, password-reset and notification emails. Free plan: 300 emails a day.
+
+1. Sign up at brevo.com with the EBSE mailbox (`ebseonline.in@gmail.com`).
+2. **Senders, Domains & Dedicated IPs → Senders → Add a sender**: name `EBSE`, email
+   `ebseonline.in@gmail.com`. Confirm it with the code Brevo emails to that mailbox.
+3. **SMTP & API → API keys → Generate a new API key** (name e.g. `ebse-staging`). Copy it; it is
+   shown once. Never commit it or paste it in chat.
+4. If sending later fails with HTTP 401 mentioning an unrecognised IP address: **Security →
+   Authorised IPs** and turn off IP blocking (Render's outgoing IPs change).
+
+Until EBSE has its own domain, Brevo replaces the Gmail sender address with one of its own
+domains (it can't authenticate gmail.com). Emails still arrive, show "EBSE" as the name, and
+replies go to `EMAIL_REPLY_TO`. Once a domain is bought, authenticate it in Brevo (DNS records)
+and change `DEFAULT_FROM_EMAIL` to e.g. `EBSE <no-reply@<domain>>`.
+
+| Render variable | Value |
+|---|---|
+| `EMAIL_DELIVERY` | `brevo` |
+| `BREVO_API_KEY` | the API key from step 3 |
+| `DEFAULT_FROM_EMAIL` | `EBSE <ebseonline.in@gmail.com>` |
+| `EMAIL_REPLY_TO` | `ebseonline.in@gmail.com` |
+
+If `EMAIL_DELIVERY=brevo` and the key or sender is missing, the API refuses to start and names
+the missing variable.
+
+### 1.3 Render (API) environment variables
 
 Existing variables stay as they are (`DB_*`, `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`).
 Add:
@@ -50,6 +80,7 @@ Add:
 | `DJANGO_CORS_ALLOWED_ORIGINS` | the Vercel URL, e.g. `https://ebse.vercel.app` (comma-separate more) | Yes |
 | `FRONTEND_URL` | the same Vercel URL (used in email links) | Yes |
 | `MEDIA_*` (7 variables) | from 1.1 | Yes |
+| `EMAIL_DELIVERY`, `BREVO_API_KEY`, `DEFAULT_FROM_EMAIL`, `EMAIL_REPLY_TO` | from 1.2 | Yes |
 | `DJANGO_ALLOWED_HOSTS` | the Render host, e.g. `ebse-api-staging.onrender.com` | Recommended |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://<render-host>` (for Django Admin) | Recommended |
 | `DJANGO_JWT_SIGNING_KEY` | a long random string | Optional |
@@ -60,7 +91,7 @@ Vercel preview deployments get a different URL for each branch. Only origins lis
 `DJANGO_CORS_ALLOWED_ORIGINS` can call the API, so review on the main staging URL or add the
 preview URL.
 
-### 1.3 Render build and start commands
+### 1.4 Render build and start commands
 
 | Setting | Value |
 |---|---|
@@ -71,7 +102,7 @@ preview URL.
 `build.sh` installs requirements, runs `collectstatic`, and runs `migrate`. It stops the deploy
 on any error. It does **not** seed categories.
 
-### 1.4 Vercel (web app)
+### 1.5 Vercel (web app)
 
 | Setting | Value |
 |---|---|
@@ -99,7 +130,7 @@ link works.
    - `check_user_uniqueness` must end with `OK`. If it errors with a missing `username` column,
      stop: the staging `users` table was created from the wrong migration file and needs a
      fix before deploying.
-3. **Set the Render variables** (1.2) and the build command (1.3).
+3. **Set the Render variables** (1.3) and the build command (1.4).
 4. **Deploy the API.** The build runs the migrations:
    `users.0002`, `token_blacklist.*`, `creators.0001–0002`, `catalog.0001`,
    `requirements.0001`, `quotations.0001–0002`, `messaging.0001–0003`. All of them only add
@@ -129,8 +160,12 @@ API:
 - [ ] `https://<render-host>/admin/` loads with styling and you can log in.
 
 Accounts (web app):
-- [ ] Register a user. The verification link appears in the Render logs (console email
-      backend). Open it on the Vercel URL, or use "Mark email as verified" in Django Admin.
+- [ ] Register a user with a real inbox. The "Confirm your EBSE email address" email arrives
+      (check spam the first time); the button opens the Vercel URL and verifies the account.
+      If it doesn't arrive, the Render logs show the reason ("Failed to send … email").
+- [ ] "Forgot password" sends the reset email; the link sets a new password once.
+- [ ] Submit a creator profile: staff users get "Creator profile to review". Approve it in
+      Django Admin: the creator gets "Your creator profile is approved".
 - [ ] Log out, log in with the email, reload the page: still logged in.
 
 Creator and listings:
@@ -176,14 +211,16 @@ Discovery:
 
 These were tested locally as far as possible, but can only be confirmed online:
 
-1. **Supabase Storage with real credentials.** Locally verified: the storage backend loads on
+1. **Brevo delivery with the real API key** (the code is tested against a mocked Brevo API;
+   Gmail SMTP was tested for real locally).
+2. **Supabase Storage with real credentials.** Locally verified: the storage backend loads on
    Django 6.1, builds the correct public URLs, and sends path-style, signed uploads without
    checksum headers to a stand-in endpoint. Not verified: the real bucket accepting them.
-2. **Images surviving a Render redeploy** (checklist above).
-3. **CORS and login between the real Vercel and Render domains.**
-4. **Migrations on the staging database**, including whether its `users` table has the
+3. **Images surviving a Render redeploy** (checklist above).
+4. **CORS and login between the real Vercel and Render domains.**
+5. **Migrations on the staging database**, including whether its `users` table has the
    `username` column (step 2).
-5. **Vercel build and routing** with the real project settings.
+6. **Vercel build and routing** with the real project settings.
 
 ## 5. Rolling back
 

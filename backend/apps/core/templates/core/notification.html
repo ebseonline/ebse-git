@@ -1,0 +1,7 @@
+{% extends "core/emails/base.html" %}
+{% block content %}
+<p style="margin:0 0 12px;">Hi {{ user.first_name|default:user.username }},</p>
+{% for line in lines %}<p style="margin:0 0 12px;">{{ line }}</p>
+{% endfor %}
+{% if link %}{% include "core/emails/button.html" with label=action %}{% endif %}
+{% endblock %}
