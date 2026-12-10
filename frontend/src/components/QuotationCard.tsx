@@ -15,11 +15,21 @@ interface Props {
   onDecline?: (quotation: Quotation) => Promise<unknown>
   /** Creator action. */
   onWithdraw?: (quotation: Quotation) => Promise<unknown>
+  /** Customer view: an accepted quotation can be ordered and paid. */
+  canOrder?: boolean
   showCreator?: boolean
   compact?: boolean
 }
 
-export function QuotationCard({ quotation, onAccept, onDecline, onWithdraw, showCreator = true, compact = false }: Props) {
+export function QuotationCard({
+  quotation,
+  onAccept,
+  onDecline,
+  onWithdraw,
+  canOrder = false,
+  showCreator = true,
+  compact = false,
+}: Props) {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const status = QUOTATION_STATUS[quotation.status]
@@ -104,11 +114,17 @@ export function QuotationCard({ quotation, onAccept, onDecline, onWithdraw, show
           )}
         </div>
       )}
-      {quotation.status === 'ACCEPTED' && (
-        <p className="quotation-next">
-          Accepted. Agree the details and timing in your messages. Ordering and payment on EBSE are coming next.
-        </p>
-      )}
+      {quotation.status === 'ACCEPTED' &&
+        (canOrder ? (
+          <div className="quotation-next">
+            <p>Accepted. Place the order and pay on EBSE to confirm it.</p>
+            <Link to={`/checkout?quotation=${quotation.id}`} className="button">
+              Order and pay
+            </Link>
+          </div>
+        ) : (
+          <p className="quotation-next">Accepted. The customer can now order and pay on EBSE.</p>
+        ))}
       {problem && (
         <p className="field-error" role="alert">
           {problem}

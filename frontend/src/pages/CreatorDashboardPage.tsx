@@ -131,6 +131,9 @@ export function CreatorDashboardPage() {
             <Link to="/creator/listings" className="button">
               My listings
             </Link>
+            <Link to="/creator/orders" className="button">
+              Orders received
+            </Link>
             <Link to="/creator/requests" className="button button-accent">
               Customer requests
             </Link>

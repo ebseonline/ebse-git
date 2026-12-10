@@ -44,6 +44,9 @@ ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "*")
 # Base URL of the React app; used to build links in emails (verify email, reset password).
 FRONTEND_URL = env_str("FRONTEND_URL", "http://localhost:5173").rstrip("/")
 
+# Payments: only the test provider ("mock") exists until EBSE chooses a real one. No money moves.
+PAYMENT_PROVIDER = env_str("PAYMENT_PROVIDER", "mock")
+
 
 # Application definition
 
@@ -69,6 +72,8 @@ INSTALLED_APPS = [
     "apps.requirements",
     "apps.quotations",
     "apps.messaging",
+    "apps.orders",
+    "apps.payments",
 ]
 
 MIDDLEWARE = [

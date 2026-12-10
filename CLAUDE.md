@@ -102,19 +102,41 @@ sophisticated recommendations, large advertising system, complex analytics.
     requests to that listing's creator.
   - Quotations: one per creator per request, lines base/customisation/travel/delivery/other,
     valid 1–30 days (default 7). Customer accepts or declines; accepting closes the request and
-    the other quotations. No counter-offers. Accepting does NOT create an order yet.
+    the other quotations. No counter-offers. Accepting doesn't create an order by itself: the
+    customer then uses "Order and pay".
   - Messaging: one conversation per customer–creator pair, polling (no WebSockets). Phone
-    numbers (10+ digits) and emails are hidden from the other person and flagged for staff.
+    numbers (10+ digits) and emails are hidden from the other person and flagged for staff, until
+    the pair has a paid order.
   - Email notifications for new message/request/quotation/acceptance; unread badge in header.
   - Creators have an optional profile photo and a portfolio (≤12 photos).
-- **Not built yet, and never shown as working:** Buy/checkout, orders, payments, reviews,
-  ratings/"top sellers", rewards, complaints, in-app notification centre. Home shows "Newly
+- **Orders and test payments (decided 2026-12-10, built):**
+  1. One creator per checkout: the cart (products only) may hold several creators' items; each
+     checkout makes one order for one creator. Services use "Book now" (hours/days for hourly or
+     daily services). An accepted quotation becomes an order with the quoted lines ("Order and pay").
+  2. EBSE fee: `payments.PlatformFee` (₹10 at launch, staff add a new row in Admin to change it),
+     copied onto each order; 3. the customer pays it, shown as its own line.
+  4. Statuses: AWAITING_PAYMENT → PAID → IN_PROGRESS → DELIVERED → COMPLETED, plus CANCELLED and
+     PROBLEM_REPORTED. The creator starts and marks delivered/ready; the customer confirms. A
+     delivered order completes automatically after 5 days (`complete_overdue_orders` command; also
+     checked whenever orders are listed). "Reviewed" will mean "has a review".
+  5. Either side can cancel before IN_PROGRESS (a paid order is refunded and stock restored); the
+     creator only sees an order once it is paid. After that: "Report a problem" → staff resolve in
+     Admin (mark completed, or cancel and refund).
+  6. An address (+ phone) is asked for creator delivery, courier and creator travel only.
+  7. Test payments only (`PAYMENT_PROVIDER=mock`): the customer chooses success/failure; no
+     money moves. Stock is taken at payment. Real provider (Razorpay/Cashfree) chosen later.
+  8. Contact details (and unmasked messages) are shared between the pair once an order is paid
+     and not cancelled.
+  9. Creators may reply once to a review (applies when reviews are built).
+  Delivery charge: one per order, the highest among the items. Every amount is computed by the API.
+- **Not built yet, and never shown as working:** real payments/settlement, creator earnings,
+  reviews, ratings/"top sellers", rewards, complaints, in-app notification centre. Home shows "Newly
   added" (staff-featured first) and "Verified creators" instead of popularity claims.
 - **Location (customers):** browser "near me" (with permission, rounded to ~1 km, kept in the
   browser) or a city picked from cities that have listings. Courier and online listings count as
   available everywhere. No maps API.
-- **Cart/orders:** cart + multi-item orders; architecture must allow items from multiple creators.
-  Flag payment/settlement complexity of multi-creator checkout before building payments.
+- **Cart/orders:** cart + multi-item orders; one creator per checkout (see "Orders and test
+  payments" above).
 - **Pricing:** service pricing supports fixed plus units (hourly/per-day) only where required.
 - **Media:** storage behind Django's storage abstraction (swappable provider). Images first; video
   is not an MVP priority.
@@ -127,9 +149,7 @@ sophisticated recommendations, large advertising system, complex analytics.
   No counter-offers/revisions unless the doc requires them.
 - **Platform fee:** configurable (never hard-coded), represented explicitly on the order/payment,
   treated as a customer-side order charge for now.
-- **Order states:** documented lifecycle + cancelled/refund/dispute states (no complex dispute
-  system). Completion is confirmed by the customer, with creator/admin handling — final rules to be
-  confirmed before implementation.
+- **Order states:** see "Orders and test payments" above (no complex dispute system).
 - **Payments:** provider-independent models; mock/test payment flow allowed; no real settlement
   until a provider is chosen. INR only.
 - **Messaging:** polling-based, no WebSockets. Basic detection/flagging of phone numbers and emails
@@ -157,6 +177,9 @@ sophisticated recommendations, large advertising system, complex analytics.
   - `requirements` ("I Need…" requests; creator matching in `selectors.py`), `quotations`
     (structured quotes + lines), `messaging` (conversations, messages, contact masking).
     Notification emails: `core/notifications.py` (sent after commit).
+  - `orders` (cart, checkout drafts, `Order`/`OrderLine`/`OrderStatusEvent`, lifecycle in
+    `services.py`), `payments` (`PlatformFee`, `Payment`, providers in `providers.py`; only the
+    test provider exists).
 - Business rules live in each app's `services.py`; views and the admin call them.
 - **Frontend:** React + TypeScript + Vite, React Router, Axios (`frontend/`). Structure:
   `src/components`, `src/layouts`, `src/pages`, `src/services`, `src/hooks`, `src/types`,
@@ -223,6 +246,7 @@ venv/Scripts/python.exe manage.py migrate
 venv/Scripts/python.exe manage.py check_user_uniqueness   # read-only, before migrating an existing DB
 venv/Scripts/python.exe manage.py seed_categories --dry-run   # then without --dry-run; idempotent
 venv/Scripts/python.exe manage.py send_test_email you@example.com   # checks EMAIL_DELIVERY settings
+venv/Scripts/python.exe manage.py complete_overdue_orders   # completes delivered orders after 5 days
 PYTHONIOENCODING=utf-8 venv/Scripts/python.exe manage.py spectacular --validate --fail-on-warn > /dev/null
 
 # frontend (from frontend/)

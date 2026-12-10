@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 from apps.catalog import selectors as catalog_selectors
 from apps.core.exceptions import DomainError
 from apps.core.permissions import get_creator_profile
+from apps.orders.selectors import has_paid_order
 from apps.creators.models import CreatorProfile
 from apps.requirements.models import Requirement
 from apps.requirements.selectors import can_creator_view
@@ -32,8 +33,12 @@ def with_last_message(queryset):
 
 def message_queryset(conversation):
     return conversation.messages.select_related(
-        "listing", "requirement", "quotation__creator", "quotation__requirement"
+        "listing", "requirement", "quotation__creator", "quotation__requirement", "order"
     ).prefetch_related("quotation__lines")
+
+
+def message_context(request, conversation):
+    return {"request": request, "reveal_contacts": has_paid_order(conversation.customer_id, conversation.creator_id)}
 
 
 class ConversationListView(APIView):
@@ -114,7 +119,7 @@ class MessagesView(ConversationView):
             messages = messages.filter(created_at__gt=after)[:PAGE]
         else:
             messages = list(messages.order_by("-created_at")[:PAGE])[::-1]  # the latest page, oldest first
-        return Response(MessageSerializer(messages, many=True, context={"request": request}).data)
+        return Response(MessageSerializer(messages, many=True, context=message_context(request, conversation)).data)
 
     @extend_schema(request=SendMessageSerializer, responses={201: MessageSerializer})
     def post(self, request, pk):
@@ -123,7 +128,8 @@ class MessagesView(ConversationView):
         serializer.is_valid(raise_exception=True)
         message = services.send_text(conversation, request.user, serializer.validated_data["body"])
         message = message_queryset(conversation).get(pk=message.pk)
-        return Response(MessageSerializer(message, context={"request": request}).data, status=status.HTTP_201_CREATED)
+        data = MessageSerializer(message, context=message_context(request, conversation)).data
+        return Response(data, status=status.HTTP_201_CREATED)
 
 
 class MarkReadView(ConversationView):

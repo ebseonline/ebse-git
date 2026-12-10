@@ -98,6 +98,7 @@ export type MessageKind =
   | 'QUOTATION_ACCEPTED'
   | 'QUOTATION_DECLINED'
   | 'QUOTATION_WITHDRAWN'
+  | 'ORDER'
 
 export interface Message {
   id: string
@@ -109,6 +110,7 @@ export interface Message {
   listing: ListingBrief | null
   requirement: { id: string; title: string } | null
   quotation: Quotation | null
+  order: { id: string; number: string; status: string } | null
   created_at: string
 }
 

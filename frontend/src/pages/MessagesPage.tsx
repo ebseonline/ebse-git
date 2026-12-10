@@ -108,6 +108,7 @@ function MessageItem({ message, role, onChanged }: { message: Message; role: Con
           compact
           onAccept={role === 'customer' ? async (q) => { await acceptQuotation(q.id); onChanged() } : undefined}
           onDecline={role === 'customer' ? async (q) => { await declineQuotation(q.id); onChanged() } : undefined}
+          canOrder={role === 'customer'}
         />
         <small className="muted">{formatMessageTime(message.created_at)}</small>
       </li>
@@ -123,6 +124,14 @@ function MessageItem({ message, role, onChanged }: { message: Message; role: Con
             <>
               {' · '}
               <Link to={requestLink}>View request</Link>
+            </>
+          )}
+          {message.order && (
+            <>
+              {' · '}
+              <Link to={role === 'customer' ? `/orders/${message.order.id}` : `/creator/orders/${message.order.id}`}>
+                View order
+              </Link>
             </>
           )}
         </span>

@@ -139,7 +139,7 @@ describe('ExplorePage', () => {
 describe('ListingDetailPage', () => {
   const routes = <Route path="/l/:slug" element={<ListingDetailPage />} />
 
-  it('shows a product with its details and creator, and no purchase or contact actions', async () => {
+  it('shows a product with its details, creator and real ordering actions', async () => {
     api.getListing.mockResolvedValue(productDetail())
     renderAt('/l/crochet-teddy-1a2b3c4d', routes)
 
@@ -153,10 +153,11 @@ describe('ListingDetailPage', () => {
     expect(screen.getAllByText('Verified Creator').length).toBeGreaterThan(0)
     expect(screen.getByRole('link', { name: 'Handmade' })).toHaveAttribute('href', '/explore?category=handmade')
 
-    // Only gallery controls: nothing that pretends to buy, contact or negotiate.
-    const buttons = screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))
-    expect(buttons).toEqual(['Photo 1 of 2', 'Photo 2 of 2'])
-    expect(screen.queryByText(/buy|contact|chat|negotiat|quote/i)).not.toBeInTheDocument()
+    // Gallery controls plus the ordering actions that now work; no price negotiation.
+    const buttons = screen.getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent)
+    expect(buttons).toEqual(['Photo 1 of 2', 'Photo 2 of 2', 'Add to cart'])
+    expect(screen.getByRole('link', { name: 'Buy now' })).toBeInTheDocument()
+    expect(screen.queryByText(/negotiat|counter-offer|make an offer/i)).not.toBeInTheDocument()
   })
 
   it('switches the main photo', async () => {

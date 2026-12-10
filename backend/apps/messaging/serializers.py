@@ -8,20 +8,48 @@ from .models import MAX_MESSAGE_LENGTH, Conversation, Message
 from .selectors import unread_for
 
 
-class MessageSerializer(serializers.ModelSerializer):
-    """A message as a participant sees it: contact details are already hidden."""
+class OrderBriefSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    number = serializers.CharField()
+    status = serializers.CharField()
 
-    body = serializers.CharField(source="visible_body", read_only=True)
+
+class MessageSerializer(serializers.ModelSerializer):
+    """A message as a participant sees it: contact details hidden, unless the view says the pair
+    has a paid order (context `reveal_contacts`)."""
+
+    body = serializers.SerializerMethodField()
     is_mine = serializers.SerializerMethodField()
-    hidden_contact_info = serializers.BooleanField(source="contains_contact_info", read_only=True)
+    hidden_contact_info = serializers.SerializerMethodField()
     listing = ListingBriefSerializer(read_only=True, allow_null=True)
     requirement = RequirementBriefSerializer(read_only=True, allow_null=True)
     quotation = QuotationSerializer(read_only=True, allow_null=True)
+    order = OrderBriefSerializer(read_only=True, allow_null=True)
 
     class Meta:
         model = Message
-        fields = ["id", "kind", "body", "is_mine", "hidden_contact_info", "listing", "requirement", "quotation", "created_at"]
+        fields = [
+            "id",
+            "kind",
+            "body",
+            "is_mine",
+            "hidden_contact_info",
+            "listing",
+            "requirement",
+            "quotation",
+            "order",
+            "created_at",
+        ]
         read_only_fields = fields
+
+    def _reveal(self):
+        return bool(self.context.get("reveal_contacts"))
+
+    def get_body(self, message) -> str:
+        return message.body if self._reveal() else message.visible_body
+
+    def get_hidden_contact_info(self, message) -> bool:
+        return message.contains_contact_info and not self._reveal()
 
     def get_is_mine(self, message) -> bool:
         return message.sender_id == self.context["request"].user.pk

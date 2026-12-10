@@ -133,7 +133,7 @@ describe('QuotationCard', () => {
       </MemoryRouter>,
     )
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    expect(screen.getByText(/Agree the details and timing in your messages/)).toBeInTheDocument()
+    expect(screen.getByText(/The customer can now order and pay on EBSE/)).toBeInTheDocument()
   })
 })
 
@@ -150,10 +150,10 @@ describe('ListingDetailPage actions', () => {
     )
   })
 
-  it('offers "Request a quote" on services, nothing extra on plain products', async () => {
+  it('offers "Request a custom quote" on services, nothing extra on plain products', async () => {
     catalogApi.getListing.mockResolvedValue(productDetail({ listing_type: 'SERVICE', is_customisable: false, product: null }))
     const { unmount } = renderAt('/l/mehndi', routes)
-    expect(await screen.findByRole('link', { name: 'Request a quote' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Request a custom quote' })).toBeInTheDocument()
     unmount()
 
     catalogApi.getListing.mockResolvedValue(productDetail({ is_customisable: false }))
@@ -275,6 +275,7 @@ describe('MessagesPage', () => {
     listing: null,
     requirement: null,
     quotation: null,
+    order: null,
     created_at: '2026-11-01T10:00:00Z',
     ...overrides,
   })

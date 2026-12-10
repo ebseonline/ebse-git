@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useState, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { Avatar } from '../components/Avatar'
 import { ImageGallery } from '../components/ImageGallery'
@@ -10,6 +10,8 @@ import { useAsync } from '../hooks/useAsync'
 import { useAuth } from '../hooks/useAuth'
 import { usePlace } from '../hooks/usePlace'
 import { getListing } from '../services/catalog'
+import { parseApiError } from '../services/errors'
+import { addToCart } from '../services/orders'
 import type { ListingDetail } from '../types/catalog'
 import { creatorPlace, formatListingPrice, formatPrice, fulfilmentLabel } from '../utils/format'
 import { NotFoundPage } from './NotFoundPage'
@@ -82,6 +84,80 @@ function ServiceFacts({ listing }: { listing: ListingDetail }) {
   )
 }
 
+const MAX_PICK = 20
+
+/** Buy now / Add to cart (products) or Book now (services). The API checks every rule again. */
+function OrderActions({ listing }: { listing: ListingDetail }) {
+  const { status } = useAuth()
+  const navigate = useNavigate()
+  const here = useLocation().pathname
+  const [quantity, setQuantity] = useState(1)
+  const [cart, setCart] = useState<{ busy: boolean; message: string | null; error: string | null }>({
+    busy: false,
+    message: null,
+    error: null,
+  })
+  const isService = listing.listing_type === 'SERVICE'
+  const unit = listing.pricing_unit === 'PER_HOUR' ? 'Hours' : listing.pricing_unit === 'PER_DAY' ? 'Days' : null
+  const stock = listing.product?.quantity ?? 0
+  if (!listing.creator.is_accepting_orders) return null
+  if (!isService && stock === 0) return null
+
+  const max = isService ? MAX_PICK : Math.min(stock, MAX_PICK)
+  const pickQuantity = !isService || unit !== null
+  const checkout = `/checkout?listing=${listing.slug}&qty=${quantity}`
+
+  const add = async () => {
+    if (status !== 'authenticated') {
+      navigate(`/login?next=${encodeURIComponent(here)}`)
+      return
+    }
+    setCart({ busy: true, message: null, error: null })
+    try {
+      await addToCart(listing.slug, quantity)
+      setCart({ busy: false, message: 'Added to your cart.', error: null })
+    } catch (error) {
+      setCart({ busy: false, message: null, error: parseApiError(error).message })
+    }
+  }
+
+  return (
+    <div className="order-actions">
+      {pickQuantity && (
+        <label className="order-qty">
+          {isService ? unit : 'Quantity'}
+          <select value={quantity} onChange={(event) => setQuantity(Number(event.target.value))}>
+            {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="listing-actions">
+        <Link
+          to={status === 'authenticated' ? checkout : `/login?next=${encodeURIComponent(checkout)}`}
+          className="button button-large button-accent"
+        >
+          {isService ? 'Book now' : 'Buy now'}
+        </Link>
+        {!isService && (
+          <button type="button" className="button button-large button-secondary" onClick={add} disabled={cart.busy}>
+            Add to cart
+          </button>
+        )}
+      </div>
+      {cart.message && (
+        <p className="muted" role="status">
+          {cart.message} <Link to="/cart">View cart</Link>
+        </p>
+      )}
+      {cart.error && <p className="field-error">{cart.error}</p>}
+    </div>
+  )
+}
+
 /** Message the creator, and ask for a customised version / a quotation. Hidden on your own listing. */
 function ListingActions({ listing }: { listing: ListingDetail }) {
   const { user } = useAuth()
@@ -93,16 +169,19 @@ function ListingActions({ listing }: { listing: ListingDetail }) {
   const canRequest = isService || listing.is_customisable
   const messageLink = `/messages/new?creator=${listing.creator.slug}&listing=${listing.slug}`
   return (
-    <div className="listing-actions">
-      {canRequest && listing.creator.is_accepting_orders && (
-        <Link to={`/needs/new?listing=${listing.slug}`} className="button button-large">
-          {isService ? 'Request a quote' : 'Customise this'}
+    <>
+      <OrderActions listing={listing} />
+      <div className="listing-actions">
+        {canRequest && listing.creator.is_accepting_orders && (
+          <Link to={`/needs/new?listing=${listing.slug}`} className="button button-large button-secondary">
+            {isService ? 'Request a custom quote' : 'Customise this'}
+          </Link>
+        )}
+        <Link to={messageLink} className="button button-large button-ghost">
+          Message creator
         </Link>
-      )}
-      <Link to={messageLink} className="button button-large button-secondary">
-        Message creator
-      </Link>
-    </div>
+      </div>
+    </>
   )
 }
 

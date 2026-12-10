@@ -46,6 +46,7 @@ class Message(BaseModel):
         QUOTATION_ACCEPTED = "QUOTATION_ACCEPTED", "Quotation accepted"
         QUOTATION_DECLINED = "QUOTATION_DECLINED", "Quotation declined"
         QUOTATION_WITHDRAWN = "QUOTATION_WITHDRAWN", "Quotation withdrawn"
+        ORDER = "ORDER", "Order update"
 
     conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name="messages")
     sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
@@ -65,6 +66,7 @@ class Message(BaseModel):
     quotation = models.ForeignKey(
         "quotations.Quotation", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
+    order = models.ForeignKey("orders.Order", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
 
     class Meta:
         ordering = ["created_at"]

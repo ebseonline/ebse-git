@@ -80,6 +80,16 @@ function Header() {
           </NavLink>
           <span className="header-nav-spacer" />
           {status === 'authenticated' && (
+            <>
+              <NavLink to="/orders" className="nav-link">
+                Orders
+              </NavLink>
+              <NavLink to="/cart" className="nav-link">
+                Cart
+              </NavLink>
+            </>
+          )}
+          {status === 'authenticated' && (
             <NavLink to="/messages" className="nav-link nav-link-badge">
               Messages
               {unread > 0 && (

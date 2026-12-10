@@ -128,6 +128,7 @@ export function RequestDetailPage() {
                   quotation={quotation}
                   onAccept={current.status === 'OPEN' ? accept : undefined}
                   onDecline={current.status === 'OPEN' ? decline : undefined}
+                  canOrder
                 />
                 <button type="button" className="button button-small button-ghost" onClick={() => messageCreator(quotation)}>
                   Message {quotation.creator.display_name}

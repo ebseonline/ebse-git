@@ -9,6 +9,8 @@ import { UnreadProvider } from './context/UnreadProvider'
 import { MainLayout } from './layouts/MainLayout'
 import { AccountPage } from './pages/AccountPage'
 import { BecomeCreatorPage } from './pages/BecomeCreatorPage'
+import { CartPage } from './pages/CartPage'
+import { CheckoutPage } from './pages/CheckoutPage'
 import { CategoriesPage } from './pages/CategoriesPage'
 import { CreatorDashboardPage } from './pages/CreatorDashboardPage'
 import { CreatorRequestDetailPage } from './pages/CreatorRequestDetailPage'
@@ -25,6 +27,8 @@ import { NeedsPage } from './pages/NeedsPage'
 import { NewRequestPage } from './pages/NewRequestPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { OfferPage } from './pages/OfferPage'
+import { OrderDetailPage } from './pages/OrderDetailPage'
+import { MyOrdersPage, ReceivedOrdersPage } from './pages/OrdersPage'
 import { PublicCreatorPage } from './pages/PublicCreatorPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { RequestDetailPage } from './pages/RequestDetailPage'
@@ -72,6 +76,12 @@ export function AppRoutes() {
         <Route path="messages" element={<RequireAuth><MessagesPage /></RequireAuth>} />
         <Route path="messages/new" element={<VerifiedOnly action="send messages"><MessagesPage newConversation /></VerifiedOnly>} />
         <Route path="messages/:id" element={<RequireAuth><MessagesPage /></RequireAuth>} />
+        <Route path="cart" element={<RequireAuth><CartPage /></RequireAuth>} />
+        <Route path="checkout" element={<VerifiedOnly action="place an order"><CheckoutPage /></VerifiedOnly>} />
+        <Route path="orders" element={<RequireAuth><MyOrdersPage /></RequireAuth>} />
+        <Route path="orders/:id" element={<RequireAuth><OrderDetailPage /></RequireAuth>} />
+        <Route path="creator/orders" element={<RequireAuth><RequireCreator><ReceivedOrdersPage /></RequireCreator></RequireAuth>} />
+        <Route path="creator/orders/:id" element={<RequireAuth><RequireCreator><OrderDetailPage /></RequireCreator></RequireAuth>} />
         <Route path="creator/requests" element={<ApprovedCreatorOnly><CreatorRequestsPage /></ApprovedCreatorOnly>} />
         <Route path="creator/requests/:id" element={<ApprovedCreatorOnly><CreatorRequestDetailPage /></ApprovedCreatorOnly>} />
         <Route path="creator/listings" element={<ApprovedCreatorOnly><MyListingsPage /></ApprovedCreatorOnly>} />

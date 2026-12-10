@@ -5,7 +5,8 @@
 - Sending requires a verified email (owner decision) and, on the creator side, a creator
   profile that isn't suspended.
 - Phone numbers and email addresses are hidden from the other person and flagged for staff
-  (owner decision: keep deals on EBSE until orders and payments exist).
+  (owner decision: keep deals on EBSE). Once the pair has a paid order they are shown again
+  (owner decision 2026-12-10); see apps.orders.selectors.has_paid_order.
 """
 
 import re
@@ -115,7 +116,9 @@ def _clean_body(body):
 
 
 @transaction.atomic
-def post_message(conversation, sender, body, *, kind=Message.Kind.TEXT, listing=None, requirement=None, quotation=None):
+def post_message(
+    conversation, sender, body, *, kind=Message.Kind.TEXT, listing=None, requirement=None, quotation=None, order=None
+):
     """Stores a message (masked for the other participant) and updates the thread."""
     visible, found = mask_contact_info(body)
     is_first = not conversation.messages.exists()
@@ -129,6 +132,7 @@ def post_message(conversation, sender, body, *, kind=Message.Kind.TEXT, listing=
         listing=listing,
         requirement=requirement,
         quotation=quotation,
+        order=order,
     )
     now = message.created_at
     conversation.last_message_at = now
