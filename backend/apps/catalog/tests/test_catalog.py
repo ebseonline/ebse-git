@@ -607,6 +607,33 @@ class PublicListingsApiTests(APITestBase):
         self.assertEqual(by_slug["asha-studio"]["listing_count"], 2)
         self.assertTrue(by_slug["asha-studio"]["is_verified"])
 
+    def creator_slugs(self, **params):
+        response = self.client.get(reverse("creators-list"), params)
+        self.assertEqual(response.status_code, 200, response.data)
+        return {c["slug"]: c["listing_count"] for c in response.data["results"]}
+
+    def test_creator_search(self):
+        new = make_creator("noor", city="Kannur", lat="11.87", lng="75.37", offers_courier=False)
+        new.bio = "Posters and logos"
+        new.save()
+        self.assertEqual(self.creator_slugs(q="posters"), {new.slug: 0})  # listings aren't required
+        self.assertEqual(self.creator_slugs(q="crochet teddy"), {"asha-studio": 2})  # by what they offer
+        self.assertEqual(self.creator_slugs(q="nothing-like-this"), {})
+        make_creator("posters", status=Approval.PENDING_REVIEW)
+        self.assertEqual(self.creator_slugs(q="posters"), {new.slug: 0})
+
+    def test_creator_location(self):
+        new = make_creator("noor", city="Kannur", lat="11.87", lng="75.37", offers_courier=False)
+        self.assertIn(new.slug, self.creator_slugs(city="kannur"))
+        self.assertNotIn(new.slug, self.creator_slugs(city="Delhi"))
+        self.assertIn(new.slug, self.creator_slugs(lat="11.9", lng="75.4", radius_km="25"))
+        self.assertNotIn(new.slug, self.creator_slugs(lat="28.6", lng="77.2", radius_km="25"))
+        new.offers_courier = True
+        new.save()
+        self.assertIn(new.slug, self.creator_slugs(city="Delhi"))  # courier reaches everywhere
+        for bad in ({"lat": "9.9"}, {"radius_km": "5"}):
+            self.assertEqual(self.client.get(reverse("creators-list"), bad).status_code, 400)
+
 
 # Admin ----------------------------------------------------------------------------------------
 

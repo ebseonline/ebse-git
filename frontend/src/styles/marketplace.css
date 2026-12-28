@@ -598,6 +598,10 @@
   font-size: 1rem;
 }
 
+.explore-creators {
+  margin-bottom: 32px;
+}
+
 .creator-listings {
   margin-top: 32px;
 }

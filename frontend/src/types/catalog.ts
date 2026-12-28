@@ -159,6 +159,16 @@ export interface ListingQuery {
   page_size?: number
 }
 
+export interface CreatorQuery {
+  q?: string
+  city?: string
+  lat?: number
+  lng?: number
+  radius_km?: number
+  page?: number
+  page_size?: number
+}
+
 export interface CreatorCard {
   slug: string
   display_name: string

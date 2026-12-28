@@ -127,6 +127,48 @@ describe('ExplorePage', () => {
     expect(await screen.findByText('2 results')).toBeInTheDocument()
   })
 
+  const creator = {
+    slug: 'sketchworld',
+    display_name: 'Sketchworld',
+    photo_thumbnail: null,
+    bio: 'Posters',
+    area: 'Kannur',
+    city: 'Kannur',
+    is_accepting_orders: true,
+    is_verified: true,
+    listing_count: 0,
+  }
+
+  it('shows verified creators on the All tab even when there are no listings', async () => {
+    api.getListings.mockResolvedValue(page([]))
+    api.getCreators.mockResolvedValue(page([creator]))
+    renderAt('/explore?q=poster', routes)
+    expect(await screen.findByRole('link', { name: /Sketchworld/ })).toHaveAttribute('href', '/c/sketchworld')
+    expect(screen.getByRole('link', { name: 'All creators' })).toHaveAttribute('href', '/explore?type=creator&q=poster')
+  })
+
+  it('has a Creators tab that searches creators and drops listing filters', async () => {
+    const user = userEvent.setup()
+    api.getCreators.mockResolvedValue(page([creator]))
+    renderAt('/explore?q=poster&min=100', routes, makeAuth(), makePlace({ mode: 'city', city: 'Kannur' }))
+    await screen.findByText(/2 results/)
+    expect(api.getCreators).not.toHaveBeenCalled() // a price filter is about listings only
+
+    await user.click(screen.getByRole('tab', { name: 'Creators' }))
+    expect(await screen.findByText(/1 verified creator/)).toBeInTheDocument()
+    expect(api.getCreators.mock.lastCall?.[0]).toMatchObject({ q: 'poster', city: 'Kannur', page: 1 })
+    expect(screen.queryByLabelText('Category')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: 'All' }))
+    await screen.findByText(/2 results/)
+    expect(lastQuery().min_price).toBeUndefined()
+  })
+
+  it('says so when no creators match', async () => {
+    renderAt('/explore?type=creator&q=zzz', routes)
+    expect(await screen.findByText('No creators found')).toBeInTheDocument()
+  })
+
   it('paginates', async () => {
     api.getListings.mockResolvedValue(page([productCard()], 60))
     renderAt('/explore', routes)

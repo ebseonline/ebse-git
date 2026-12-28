@@ -1,6 +1,5 @@
-from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework import status
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -12,9 +11,10 @@ from rest_framework.views import APIView
 from apps.core.pagination import StandardPagination
 from apps.core.permissions import IsCreator, IsEmailVerified, get_creator_profile
 
-from . import services
-from .models import CreatorProfile, PortfolioItem
+from . import selectors, services
+from .models import PortfolioItem
 from .serializers import (
+    CreatorFilterSerializer,
     CreatorProfileSerializer,
     PortfolioItemSerializer,
     PublicCreatorCardSerializer,
@@ -72,16 +72,14 @@ class PublicCreatorListView(APIView):
     authentication_classes = ()
     permission_classes = (AllowAny,)
 
-    @extend_schema(responses=PublicCreatorCardSerializer(many=True))
+    @extend_schema(
+        parameters=[CreatorFilterSerializer, OpenApiParameter("page", int), OpenApiParameter("page_size", int)],
+        responses=PublicCreatorCardSerializer(many=True),
+    )
     def get(self, request):
-        creators = (
-            CreatorProfile.objects.filter(
-                approval_status=CreatorProfile.ApprovalStatus.APPROVED,
-                user__is_active=True,
-            )
-            .annotate(listing_count=Count("listings", filter=Q(listings__status="PUBLISHED")))
-            .order_by("-reviewed_at", "-created_at")
-        )
+        filters = CreatorFilterSerializer(data=request.query_params)
+        filters.is_valid(raise_exception=True)
+        creators = selectors.filter_creators(selectors.public_creators(), filters.validated_data)
         paginator = StandardPagination()
         page = paginator.paginate_queryset(creators, request, view=self)
         data = PublicCreatorCardSerializer(page, many=True, context={"request": request}).data
@@ -97,10 +95,8 @@ class PublicCreatorProfileView(APIView):
     @extend_schema(responses=PublicCreatorProfileSerializer)
     def get(self, request, slug):
         profile = get_object_or_404(
-            CreatorProfile.objects.prefetch_related("portfolio"),
+            selectors.public_creators().prefetch_related("portfolio"),
             slug=slug,
-            approval_status=CreatorProfile.ApprovalStatus.APPROVED,
-            user__is_active=True,
         )
         return Response(PublicCreatorProfileSerializer(profile, context={"request": request}).data)
 

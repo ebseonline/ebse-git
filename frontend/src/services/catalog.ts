@@ -1,6 +1,7 @@
 import type {
   Category,
   CreatorCard,
+  CreatorQuery,
   ListingCard,
   ListingDetail,
   ListingImage,
@@ -44,8 +45,8 @@ export async function getListingCities(): Promise<string[]> {
   return data
 }
 
-export async function getCreators(pageSize = 4): Promise<Page<CreatorCard>> {
-  const { data } = await authClient.get<Page<CreatorCard>>('/creators/', { params: { page_size: pageSize } })
+export async function getCreators(query: CreatorQuery = {}): Promise<Page<CreatorCard>> {
+  const { data } = await authClient.get<Page<CreatorCard>>('/creators/', { params: cleanParams(query) })
   return data
 }
 

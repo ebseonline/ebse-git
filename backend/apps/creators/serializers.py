@@ -137,3 +137,20 @@ class PublicCreatorCardSerializer(PublicCreatorProfileSerializer):
             "listing_count",
         ]
         read_only_fields = fields
+
+
+class CreatorFilterSerializer(serializers.Serializer):
+    """Query parameters of the public creator list."""
+
+    q = serializers.CharField(required=False, max_length=100)
+    city = serializers.CharField(required=False, max_length=100)
+    lat = serializers.FloatField(required=False, min_value=-90, max_value=90)
+    lng = serializers.FloatField(required=False, min_value=-180, max_value=180)
+    radius_km = serializers.IntegerField(required=False, min_value=1, max_value=500)
+
+    def validate(self, attrs):
+        if ("lat" in attrs) != ("lng" in attrs):
+            raise serializers.ValidationError({"lat": ["Provide both lat and lng."]})
+        if "radius_km" in attrs and "lat" not in attrs:
+            raise serializers.ValidationError({"radius_km": ["A location (lat and lng) is required."]})
+        return attrs

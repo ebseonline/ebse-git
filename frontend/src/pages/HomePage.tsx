@@ -27,7 +27,7 @@ export function HomePage() {
   const listings = useAsync(`home-listings:${JSON.stringify(point)}`, () =>
     getListings({ ordering: 'featured', page_size: NEW_LISTINGS, ...point }),
   )
-  const creators = useAsync('home-creators', () => getCreators(4))
+  const creators = useAsync('home-creators', () => getCreators({ page_size: 4 }))
 
   const featured = (categories.data ?? []).filter((category) => category.is_featured).slice(0, FEATURED_TILES)
   const newListings = listings.data?.results
@@ -86,6 +86,7 @@ export function HomePage() {
           <div className="container">
             <div className="section-heading">
               <h2 id="home-creators">Verified creators</h2>
+              <Link to="/explore?type=creator">All creators</Link>
             </div>
             <div className="creator-grid">
               {verifiedCreators.map((creator) => (
