@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework import status
 
 from apps.core.exceptions import DomainError, InvalidStatusTransition
-from apps.core.images import process_image
+from apps.core.images import delete_files_later, process_image
 from apps.core.notifications import notify
 from apps.core.permissions import get_creator_profile
 
@@ -148,12 +148,6 @@ def _require_not_suspended(profile):
         )
 
 
-def _delete_files_later(*files):
-    """Remove stored files once the database change is committed."""
-    targets = [(f.storage, f.name) for f in files if f]
-    transaction.on_commit(lambda: [storage.delete(name) for storage, name in targets])
-
-
 @transaction.atomic
 def set_photo(profile, upload):
     _require_not_suspended(profile)
@@ -161,7 +155,7 @@ def set_photo(profile, upload):
         upload, full_size=(800, 800), thumbnail_size=(240, 240), square_thumbnail=True
     )
     if profile.photo:
-        _delete_files_later(profile.photo, profile.photo_thumbnail)  # captures the old names now
+        delete_files_later(profile.photo, profile.photo_thumbnail)  # captures the old names now
     profile.photo.save(image.name, image, save=False)
     profile.photo_thumbnail.save(thumbnail.name, thumbnail, save=False)
     profile.save(update_fields=["photo", "photo_thumbnail", "updated_at"])
@@ -171,7 +165,7 @@ def set_photo(profile, upload):
 def remove_photo(profile):
     _require_not_suspended(profile)
     if profile.photo:
-        _delete_files_later(profile.photo, profile.photo_thumbnail)
+        delete_files_later(profile.photo, profile.photo_thumbnail)
     profile.photo = None
     profile.photo_thumbnail = None
     profile.save(update_fields=["photo", "photo_thumbnail", "updated_at"])
@@ -208,7 +202,7 @@ def delete_portfolio_item(item):
     _require_not_suspended(item.creator)
     files = (item.image, item.thumbnail)
     item.delete()
-    _delete_files_later(*files)
+    delete_files_later(*files)
 
 
 # Helpers --------------------------------------------------------------------------------------

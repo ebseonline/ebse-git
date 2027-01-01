@@ -9,3 +9,5 @@ set -o errexit
 pip install -r requirements.txt
 python manage.py collectstatic --noinput
 python manage.py migrate --noinput
+# Reported in the deploy log, but never blocks a deploy.
+python manage.py check_media_storage || echo "WARNING: photo uploads are not working, see the message above."

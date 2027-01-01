@@ -332,6 +332,7 @@ REST_FRAMEWORK = {
         "email_verify": "20/hour",
         "email_resend": "3/hour",
         "listing_write": "120/hour",
+        "category_create": "10/hour",
         "image_upload": "120/hour",
         "requirement_create": "20/hour",
         "quotation_send": "60/hour",

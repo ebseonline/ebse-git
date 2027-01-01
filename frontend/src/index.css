@@ -59,6 +59,11 @@
   box-sizing: border-box;
 }
 
+html {
+  /* Keep scrolled-to messages and fields clear of the sticky header. */
+  scroll-padding-top: 130px;
+}
+
 body {
   margin: 0;
   min-width: 320px;

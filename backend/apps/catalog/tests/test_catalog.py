@@ -45,6 +45,43 @@ class CategoryTests(APITestBase):
         self.assertEqual(response.data[0]["children"], [{"name": "Crochet", "slug": "crochet", "kind": "PRODUCT"}])
         self.assertTrue(response.data[0]["is_featured"])
 
+    def add(self, name, listing_type="PRODUCT"):
+        return self.client.post(reverse("my-categories"), {"name": name, "listing_type": listing_type})
+
+    def test_creator_adds_a_missing_category(self):
+        make_categories()
+        creator = make_creator()
+        self.authenticate(creator.user)
+        response = self.add("  Resin   Art ")
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data, {"name": "Resin Art", "slug": "resin-art", "kind": "PRODUCT"})
+        self.assertEqual(Category.objects.get(slug="resin-art").created_by, creator)
+        self.assertIn("resin-art", [c["slug"] for c in self.client.get(reverse("categories")).data])  # live at once
+        make_product(creator, Category.objects.get(slug="resin-art"))
+
+        # The same name is reused, not duplicated; subcategories count too.
+        self.assertEqual((self.add("resin art").status_code, self.add("CROCHET").data["slug"]), (200, "crochet"))
+        self.assertEqual(Category.objects.filter(name__iexact="resin art").count(), 1)
+        # A service category may share a product category's name.
+        self.assertEqual(self.add("Resin Art", "SERVICE").data["slug"], "resin-art-2")
+
+    def test_creator_category_is_refused(self):
+        make_categories()
+        Category.objects.create(name="Banned", slug="banned", kind="PRODUCT", is_active=False)
+        self.authenticate(make_creator().user)
+        for bad in ("", "ab", "12345", "call 98765 43210", "me@example.com", "www.example.com", "x" * 51,
+                    "banned", "Handmade"):
+            response = self.add(bad)
+            self.assertEqual(response.status_code, 400, bad)
+            self.assertIn("name", response.data["errors"], bad)
+        self.assertEqual(Category.objects.count(), 4)
+
+    def test_only_approved_creators_add_categories(self):
+        self.assertEqual(self.add("Pottery").status_code, 401)
+        self.authenticate(make_creator("pending", status=Approval.PENDING_REVIEW).user)
+        self.assertEqual(self.add("Pottery").status_code, 403)
+        self.assertFalse(Category.objects.exists())
+
     def test_seed_is_idempotent_and_respects_admin_edits(self):
         out = io.StringIO()
         call_command("seed_categories", "--dry-run", stdout=out)
@@ -648,6 +685,13 @@ class CatalogAdminTests(TestCase):
     def run_action(self, action, **extra):
         data = {"action": action, "_selected_action": [self.listing.pk], **extra}
         return self.client.post(self.changelist, data, follow=True)
+
+    def test_staff_can_find_and_edit_creator_added_categories(self):
+        category, _ = services.add_category(self.listing.creator, name="Resin Art", listing_type="PRODUCT")
+        url = reverse("admin:catalog_category_changelist")
+        response = self.client.get(url, {"created_by__isempty": "0"})
+        self.assertEqual([c.name for c in response.context["cl"].result_list], ["Resin Art"])
+        self.assertContains(self.client.get(reverse("admin:catalog_category_change", args=[category.pk])), "Asha Studio")
 
     def test_remove_requires_reason_then_restore(self):
         page = self.run_action("remove_listings")

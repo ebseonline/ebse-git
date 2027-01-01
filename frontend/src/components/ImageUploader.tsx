@@ -3,9 +3,10 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { parseApiError } from '../services/errors'
 import { deleteListingImage, getMyListing, reorderListingImages, uploadListingImage } from '../services/catalog'
 import type { MyListing } from '../types/catalog'
+import { ImageTooBigError, prepareImages } from '../utils/prepareImage'
+import { Photo } from './Photo'
 
 const MAX_IMAGES = 6
-const MAX_BYTES = 5 * 1024 * 1024
 const ACCEPT = 'image/jpeg,image/png,image/webp'
 
 interface Props {
@@ -28,6 +29,7 @@ export function ImageUploader({ listing, onChange, disabled = false }: Props) {
     try {
       onChange(await action())
     } catch (error) {
+      if (error instanceof ImageTooBigError) return setProblem(error.message)
       const parsed = parseApiError(error)
       setProblem(parsed.fieldErrors.image ?? parsed.message)
       // Some uploads may have succeeded before the failure; show what is really stored.
@@ -45,13 +47,8 @@ export function ImageUploader({ listing, onChange, disabled = false }: Props) {
       setProblem(`You can add ${remaining} more photo${remaining === 1 ? '' : 's'} (maximum ${MAX_IMAGES}).`)
       return
     }
-    const tooBig = files.find((file) => file.size > MAX_BYTES)
-    if (tooBig) {
-      setProblem(`“${tooBig.name}” is larger than 5 MB.`)
-      return
-    }
     run('Uploading…', async () => {
-      for (const file of files) {
+      for (const file of await prepareImages(files)) {
         await uploadListingImage(listing.id, file)
       }
       return getMyListing(listing.id)
@@ -75,7 +72,11 @@ export function ImageUploader({ listing, onChange, disabled = false }: Props) {
         <ul className="image-list">
           {images.map((image, index) => (
             <li key={image.id} className="image-item">
-              <img src={image.thumbnail} alt={`Photo ${index + 1}`} />
+              <Photo
+                src={image.thumbnail}
+                alt={`Photo ${index + 1}`}
+                fallback={<span className="image-missing">This photo was lost. Remove it and upload it again.</span>}
+              />
               {index === 0 && <span className="chip chip-overlay">Cover</span>}
               {!disabled && (
                 <div className="image-actions">
@@ -106,7 +107,7 @@ export function ImageUploader({ listing, onChange, disabled = false }: Props) {
             {busy ?? (images.length === 0 ? 'Add photos' : 'Add more photos')}
           </button>
           <p className="field-hint">
-            JPEG, PNG or WebP, up to 5 MB each. {images.length} of {MAX_IMAGES} added. The first photo is the cover.
+            JPEG, PNG or WebP. Large photos are made smaller for you. {images.length} of {MAX_IMAGES} added. The first photo is the cover.
           </p>
         </>
       )}

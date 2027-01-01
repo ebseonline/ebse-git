@@ -239,6 +239,11 @@ class ListingWriteSerializer(serializers.Serializer):
         return {**data, "details": product if product is not None else service}
 
 
+class NewCategorySerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=50)
+    listing_type = serializers.ChoiceField(choices=ListingType.choices)
+
+
 class ImageUploadSerializer(serializers.Serializer):
     image = serializers.FileField()
 

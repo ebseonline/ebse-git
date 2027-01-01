@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { Alert } from '../components/Alert'
 import { PageLoader } from '../components/PageLoader'
+import { Photo } from '../components/Photo'
 import { EmptyState, ErrorState } from '../components/States'
 import { useAsync } from '../hooks/useAsync'
 import { archiveListing, getMyListings, pauseListing, publishListing } from '../services/catalog'
@@ -50,7 +51,7 @@ function Row({ listing, onChanged }: { listing: MyListing; onChanged: () => void
   return (
     <li className="my-listing">
       <div className="my-listing-thumb">
-        {listing.images[0] ? <img src={listing.images[0].thumbnail} alt="" /> : <span aria-hidden="true">{listing.title.charAt(0)}</span>}
+        <Photo src={listing.images[0]?.thumbnail} fallback={<span aria-hidden="true">{listing.title.charAt(0)}</span>} />
       </div>
       <div className="my-listing-main">
         <p className="my-listing-title">

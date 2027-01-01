@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import type { ListingImage } from '../types/catalog'
+import { Photo } from './Photo'
 
 export function ImageGallery({ images, title }: { images: ListingImage[]; title: string }) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -18,7 +19,7 @@ export function ImageGallery({ images, title }: { images: ListingImage[]; title:
   return (
     <div className="gallery">
       <div className="gallery-main">
-        <img src={selected.image} alt={title} />
+        <Photo src={selected.image} alt={title} fallback={<span className="muted">This photo isn’t available.</span>} />
       </div>
       {images.length > 1 && (
         <div className="gallery-thumbs">

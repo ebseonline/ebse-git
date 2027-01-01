@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import { Photo } from '../components/Photo'
 import { Alert } from '../components/Alert'
 import { EmptyState, ErrorState } from '../components/States'
 import { useAsync } from '../hooks/useAsync'
@@ -22,11 +23,13 @@ function ItemRow({ item, onCart }: { item: CartItem; onCart: (cart: Cart) => voi
   const max = Math.max(1, Math.min(item.listing.stock, 100))
   return (
     <li className="cart-item">
-      {item.listing.image ? (
-        <img src={item.listing.image} alt="" className="cart-item-image" width={64} height={64} />
-      ) : (
-        <span className="cart-item-image" aria-hidden="true" />
-      )}
+      <Photo
+        src={item.listing.image}
+        className="cart-item-image"
+        width={64}
+        height={64}
+        fallback={<span className="cart-item-image" aria-hidden="true" />}
+      />
       <div className="cart-item-main">
         <Link to={`/l/${item.listing.slug}`}>{item.listing.title}</Link>
         <span className="muted">{formatPrice(item.listing.price)} each</span>

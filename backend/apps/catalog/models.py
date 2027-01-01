@@ -57,6 +57,16 @@ class Category(BaseModel):
 
     sort_order = models.PositiveSmallIntegerField(default=0)
 
+    created_by = models.ForeignKey(
+        "creators.CreatorProfile",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="+",
+        help_text="The creator who added this category; empty for EBSE's own categories.",
+    )
+
     class Meta:
         verbose_name_plural = "categories"
         ordering = ["sort_order", "name"]

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 
 import type { ListingCard as ListingCardData } from '../types/catalog'
 import { creatorPlace, formatListingPrice } from '../utils/format'
+import { Photo } from './Photo'
 import { VerifiedBadge } from './VerifiedBadge'
 
 export function ListingCard({ listing }: { listing: ListingCardData }) {
@@ -12,13 +13,15 @@ export function ListingCard({ listing }: { listing: ListingCardData }) {
     <article className="listing-card">
       <Link to={`/l/${listing.slug}`} className="listing-card-link" aria-label={listing.title}>
         <div className="listing-card-media">
-          {listing.cover ? (
-            <img src={listing.cover} alt="" loading="lazy" />
-          ) : (
-            <span className="listing-card-placeholder" aria-hidden="true">
-              {listing.title.charAt(0).toUpperCase()}
-            </span>
-          )}
+          <Photo
+            src={listing.cover}
+            loading="lazy"
+            fallback={
+              <span className="listing-card-placeholder" aria-hidden="true">
+                {listing.title.charAt(0).toUpperCase()}
+              </span>
+            }
+          />
           <span className="chip chip-overlay">{isService ? 'Service' : 'Product'}</span>
         </div>
         <div className="listing-card-body">

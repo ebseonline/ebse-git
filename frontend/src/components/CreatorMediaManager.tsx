@@ -9,10 +9,11 @@ import {
   uploadCreatorPhoto,
 } from '../services/creators'
 import type { CreatorProfile, PortfolioItem } from '../types/creator'
+import { ImageTooBigError, prepareImages } from '../utils/prepareImage'
 import { Avatar } from './Avatar'
+import { Photo } from './Photo'
 
 const MAX_PORTFOLIO = 12
-const MAX_BYTES = 5 * 1024 * 1024
 const ACCEPT = 'image/jpeg,image/png,image/webp'
 
 function useAction() {
@@ -24,6 +25,7 @@ function useAction() {
     try {
       await action()
     } catch (error) {
+      if (error instanceof ImageTooBigError) return setProblem(error.message)
       const parsed = parseApiError(error)
       setProblem(parsed.fieldErrors.image ?? parsed.message)
     } finally {
@@ -31,10 +33,6 @@ function useAction() {
     }
   }
   return { busy, problem, setProblem, run }
-}
-
-function tooBig(file: File) {
-  return file.size > MAX_BYTES ? `“${file.name}” is larger than 5 MB.` : null
 }
 
 function Caption({ item, onSaved, disabled }: { item: PortfolioItem; onSaved: (item: PortfolioItem) => void; disabled: boolean }) {
@@ -76,9 +74,10 @@ export function CreatorMediaManager({ profile, onChange }: Props) {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
-    const problem = tooBig(file)
-    if (problem) return photo.setProblem(problem)
-    photo.run(async () => onChange(await uploadCreatorPhoto(file)))
+    photo.run(async () => {
+      const [ready] = await prepareImages([file])
+      onChange(await uploadCreatorPhoto(ready))
+    })
   }
 
   const onPortfolio = (event: ChangeEvent<HTMLInputElement>) => {
@@ -88,11 +87,9 @@ export function CreatorMediaManager({ profile, onChange }: Props) {
     if (files.length > remaining) {
       return portfolio.setProblem(`You can add ${remaining} more photo${remaining === 1 ? '' : 's'} (maximum ${MAX_PORTFOLIO}).`)
     }
-    const problem = files.map(tooBig).find(Boolean)
-    if (problem) return portfolio.setProblem(problem)
     portfolio.run(async () => {
       let items = profile.portfolio
-      for (const file of files) {
+      for (const file of await prepareImages(files)) {
         items = [...items, await addPortfolioItem(file, '')]
         setPortfolio(items)
       }
@@ -135,7 +132,11 @@ export function CreatorMediaManager({ profile, onChange }: Props) {
           <ul className="image-list">
             {profile.portfolio.map((item) => (
               <li key={item.id} className="image-item">
-                <img src={item.thumbnail} alt={item.caption || 'Portfolio photo'} />
+                <Photo
+                  src={item.thumbnail}
+                  alt={item.caption || 'Portfolio photo'}
+                  fallback={<span className="image-missing">This photo was lost. Remove it and upload it again.</span>}
+                />
                 <Caption
                   item={item}
                   disabled={locked}
@@ -172,7 +173,7 @@ export function CreatorMediaManager({ profile, onChange }: Props) {
               {portfolio.busy ? 'Uploading…' : 'Add portfolio photos'}
             </button>
             <p className="field-hint">
-              JPEG, PNG or WebP, up to 5 MB each. {profile.portfolio.length} of {MAX_PORTFOLIO} added.
+              JPEG, PNG or WebP. Large photos are made smaller for you. {profile.portfolio.length} of {MAX_PORTFOLIO} added.
             </p>
           </>
         )}

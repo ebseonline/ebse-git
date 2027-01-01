@@ -32,7 +32,7 @@ function collect(errors: Record<string, ErrorValue>, prefix: string, into: Recor
   }
 }
 
-const NETWORK_MESSAGE = "Can't reach EBSE. Check your connection and try again."
+const NETWORK_MESSAGE = "Can't reach EBSE. The server may be waking up, so wait a minute and try again. If it still fails, check your connection."
 const GENERIC_MESSAGE = 'Something went wrong. Please try again.'
 
 export function parseApiError(error: unknown): ApiError {

@@ -8,16 +8,21 @@ only while it is PUBLISHED and its creator is approved and active (see selectors
 suspended creator's listings disappear and come back on reinstatement without being changed.
 """
 
-from django.db import transaction
+import re
+
+from django.db import IntegrityError, transaction
 from django.utils import timezone
+from django.utils.text import slugify
 from rest_framework import status
 
 from apps.core.exceptions import DomainError, InvalidStatusTransition
+from apps.core.images import delete_files_later
 from apps.creators.models import CreatorProfile
 
 from . import images
 from .models import (
     MAX_LISTING_IMAGES,
+    Category,
     Listing,
     ListingImage,
     ListingType,
@@ -78,6 +83,68 @@ def require_approved_creator(profile):
             code="approved_creator_required",
             status_code=status.HTTP_403_FORBIDDEN,
         )
+
+
+# Categories -----------------------------------------------------------------------------------
+
+CREATOR_CATEGORY_SORT_ORDER = 1000  # after EBSE's own categories
+
+
+def add_category(profile, *, name, listing_type):
+    """A creator adds a category missing from the list. It is live at once; staff can edit or
+    deactivate it in the admin. Returns (category, created): an existing match is reused.
+    """
+    require_approved_creator(profile)
+    name = " ".join(name.split())
+    if (
+        len(name) < 3
+        or not any(char.isalpha() for char in name)
+        or re.search(r"[@<>#]|https?:|www\.|(?:\d[\s-]?){6,}", name, re.IGNORECASE)
+    ):
+        raise _category_error("Enter a short category name, like “Pottery”.")
+
+    existing = _matching_category(name, listing_type)
+    if existing:
+        return existing, False
+
+    base = slugify(name)[:90] or "category"
+    slug, number = base, 1
+    while Category.objects.filter(slug=slug).exists():
+        number += 1
+        slug = f"{base}-{number}"
+    try:
+        with transaction.atomic():
+            category = Category.objects.create(
+                name=name,
+                slug=slug,
+                kind=listing_type,
+                sort_order=CREATOR_CATEGORY_SORT_ORDER,
+                created_by=profile,
+            )
+    except IntegrityError:  # someone added the same one at the same moment
+        existing = _matching_category(name, listing_type)
+        if existing is None:
+            raise
+        return existing, False
+    return category, True
+
+
+def _matching_category(name, listing_type):
+    """The usable category with this name, ignoring case; an error if it can't be used."""
+    matches = [c for c in Category.objects.filter(name__iexact=name) if c.accepts(listing_type)]
+    if not matches:
+        return None
+    active = [c for c in matches if c.is_active and (c.parent is None or c.parent.is_active)]
+    if not active:
+        raise _category_error("This category isn't available. Please choose another one.")
+    for category in active:
+        if not category.children.filter(is_active=True).exists():
+            return category
+    raise _category_error(f"“{active[0].name}” is already in the list. Choose one of its subcategories.")
+
+
+def _category_error(message):
+    return DomainError(message, code="invalid_category", errors={"name": [message]})
 
 
 # Creating and editing -------------------------------------------------------------------------
@@ -215,8 +282,7 @@ def delete_image(image):
         )
     stored = [image.image, image.thumbnail]
     image.delete()
-    # Files are removed only after the row is gone for good.
-    transaction.on_commit(lambda: [f.delete(save=False) for f in stored])
+    delete_files_later(*stored)  # only after the row is gone for good
 
 
 @transaction.atomic

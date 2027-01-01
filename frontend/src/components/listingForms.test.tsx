@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -77,6 +77,32 @@ describe('ListingForm', () => {
       },
     })
     expect(await screen.findByText('Saved.')).toBeInTheDocument()
+  })
+
+  it('lets a creator add a category that is not listed', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn<(input: ListingInput) => Promise<MyListing>>().mockResolvedValue(myListing())
+    api.getCategories.mockResolvedValue([])
+    api.addCategory.mockRejectedValueOnce(httpError(400, { detail: 'No', errors: { name: ['Enter a short category name.'] } }))
+    api.addCategory.mockResolvedValueOnce({ name: 'Resin Art', slug: 'resin-art', kind: 'PRODUCT' })
+    render(<ListingForm type="PRODUCT" submitLabel="Save" onSave={onSave} />)
+
+    await user.selectOptions(screen.getByLabelText('Category'), screen.getByRole('option', { name: /add new/ }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByText(/Add this category first/)).toBeInTheDocument()
+    expect(onSave).not.toHaveBeenCalled()
+
+    await user.type(screen.getByLabelText('New category name'), 'Resin Art')
+    await user.click(screen.getByRole('button', { name: 'Add category' }))
+    expect(await screen.findByText('Enter a short category name.')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('New category name'), '{Enter}')
+    await waitFor(() => expect(screen.getByLabelText('Category')).toHaveValue('resin-art'))
+    expect(api.addCategory).toHaveBeenLastCalledWith('Resin Art', 'PRODUCT')
+    expect(screen.queryByLabelText('New category name')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSave.mock.lastCall![0].category).toBe('resin-art')
   })
 
   it('offers service options and sends service details', async () => {
@@ -161,6 +187,33 @@ describe('ImageUploader', () => {
     await user.upload(screen.getByLabelText('Add photos'), [file('1.jpg'), file('2.jpg')])
     expect(await screen.findByRole('alert')).toHaveTextContent('You can add 1 more photo')
     expect(api.uploadListingImage).not.toHaveBeenCalled()
+  })
+
+  it('shrinks a large phone photo in the browser instead of refusing it', async () => {
+    const drawImage = vi.fn()
+    vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue({ width: 8000, height: 6000, close: vi.fn() }))
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ fillRect: vi.fn(), drawImage } as never)
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) => done(new Blob(['small'])))
+    api.uploadListingImage.mockResolvedValue(image('a'))
+    api.getMyListing.mockResolvedValue(myListing({ images: [image('a')] }))
+    try {
+      render(<ImageUploader listing={myListing()} onChange={vi.fn()} />)
+      await userEvent.setup().upload(screen.getByLabelText('Add photos'), file('IMG_1.PNG', 9 * 1024 * 1024))
+      await waitFor(() => expect(api.uploadListingImage).toHaveBeenCalled())
+      const sent = api.uploadListingImage.mock.lastCall![1]
+      expect([sent.name, sent.type, sent.size]).toEqual(['IMG_1.jpg', 'image/jpeg', 5])
+      expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 1600, 1200)
+    } finally {
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('explains a stored photo that no longer loads', () => {
+    render(<ImageUploader listing={myListing({ images: [image('a')] })} onChange={vi.fn()} />)
+    fireEvent.error(screen.getByAltText('Photo 1'))
+    expect(screen.getByText(/This photo was lost/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument()
   })
 
   it('shows the API reason when an upload is rejected', async () => {

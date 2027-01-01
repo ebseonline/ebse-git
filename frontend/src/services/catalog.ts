@@ -7,8 +7,10 @@ import type {
   ListingImage,
   ListingInput,
   ListingQuery,
+  ListingType,
   MyListing,
   Page,
+  Subcategory,
 } from '../types/catalog'
 import api, { authClient } from './api'
 
@@ -53,6 +55,12 @@ export async function getCreators(query: CreatorQuery = {}): Promise<Page<Creato
 // A creator's own listings (approved creators) -----------------------------------------------
 
 const MINE = '/creators/me/listings/'
+
+/** Adds a category that isn't in the list; returns the existing one if the name is taken. */
+export async function addCategory(name: string, type: ListingType): Promise<Subcategory> {
+  const { data } = await api.post<Subcategory>('/creators/me/categories/', { name, listing_type: type })
+  return data
+}
 
 export async function getMyListings(): Promise<MyListing[]> {
   const { data } = await api.get<MyListing[]>(MINE)

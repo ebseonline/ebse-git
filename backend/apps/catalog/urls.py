@@ -10,6 +10,7 @@ urlpatterns = [
     path("listings/cities/", views.ListingCitiesView.as_view(), name="listing-cities"),
     path("listings/<slug:slug>/", views.ListingDetailView.as_view(), name="listing-detail"),
     # A creator's own listings
+    path("creators/me/categories/", views.MyCategoriesView.as_view(), name="my-categories"),
     path("creators/me/listings/", views.MyListingsView.as_view(), name="my-listings"),
     path("creators/me/listings/<uuid:pk>/", views.MyListingDetailView.as_view(), name="my-listing"),
     path("creators/me/listings/<uuid:pk>/publish/", views.MyListingPublishView.as_view(), name="my-listing-publish"),

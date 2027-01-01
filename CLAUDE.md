@@ -64,7 +64,9 @@ sophisticated recommendations, large advertising system, complex analytics.
   lives in `backend/apps/catalog/category_seed.py` and is loaded with `seed_categories`; it
   includes the owner-approved additions Electrical, Plumbing, Furniture Work (under "Repairs &
   Home Services") and App Development (under "Software & Websites"). The six launch categories
-  are featured; the home page shows the first four plus "Explore more".
+  are featured; the home page shows the first four plus "Explore more". An approved creator whose
+  category isn't listed can add one from the listing form; it goes live immediately (decided
+  2026-12-28), records `created_by`, reuses an existing match, and staff can edit or deactivate it.
 - **Accounts:** one `User` account. Every user is a Customer. "Become a Creator" creates a
   `CreatorProfile` linked to the same user. No separate buyer/seller account systems.
 - **Auth:** username **or** email + password (single `identifier` login field; both unique,

@@ -12,9 +12,17 @@ from .models import Category, Listing, ListingImage, ProductDetails, ServiceDeta
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
-    list_display = ("name", "parent", "kind", "is_featured", "is_active", "sort_order")
+    list_display = ("name", "parent", "kind", "is_featured", "is_active", "sort_order", "created_by", "created_at")
+    list_select_related = ("parent", "created_by")
+    readonly_fields = ("created_by",)
     list_editable = ("is_featured", "is_active", "sort_order")
-    list_filter = ("kind", "is_active", "is_featured", ("parent", admin.RelatedOnlyFieldListFilter))
+    list_filter = (
+        ("created_by", admin.EmptyFieldListFilter),
+        "kind",
+        "is_active",
+        "is_featured",
+        ("parent", admin.RelatedOnlyFieldListFilter),
+    )
     search_fields = ("name", "slug")
     prepopulated_fields = {"slug": ("name",)}
     ordering = ("parent__sort_order", "parent__name", "sort_order", "name")

@@ -2,10 +2,13 @@ import { useState, type ChangeEvent, type FormEvent } from 'react'
 
 import { useAsync } from '../hooks/useAsync'
 import { useSubmit } from '../hooks/useSubmit'
-import { getCategories } from '../services/catalog'
-import type { FulfilmentFlags, ListingInput, ListingType, MyListing, PricingUnit } from '../types/catalog'
+import { addCategory, getCategories } from '../services/catalog'
+import type { FulfilmentFlags, ListingInput, ListingType, MyListing, PricingUnit, Subcategory } from '../types/catalog'
 import { Alert } from './Alert'
 import { FormField, TextAreaField } from './FormField'
+
+/** Select value for "My category isn't listed". */
+const NEW_CATEGORY = '+new'
 
 type FulfilmentName = keyof FulfilmentFlags
 
@@ -115,6 +118,10 @@ export function ListingForm({ type, listing, submitLabel, onSave }: Props) {
   const [saved, setSaved] = useState(false)
   const { submitting, error, run } = useSubmit()
   const categories = useAsync('categories', getCategories)
+  const [added, setAdded] = useState<Subcategory[]>([])
+  const [newCategory, setNewCategory] = useState('')
+  const [unfinished, setUnfinished] = useState(false)
+  const adding = useSubmit()
   const isProduct = type === 'PRODUCT'
   const errors = error?.fieldErrors ?? {}
   const detail = (name: string) => errors[`${isProduct ? 'product' : 'service'}.${name}`]
@@ -130,11 +137,23 @@ export function ListingForm({ type, listing, submitLabel, onSave }: Props) {
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
+    setUnfinished(form.category === NEW_CATEGORY)
+    if (form.category === NEW_CATEGORY) return
     const result = await run(() => onSave(toInput(form, type)))
     if (result) setSaved(true)
   }
 
+  const handleAddCategory = async () => {
+    const category = await adding.run(() => addCategory(newCategory, type))
+    if (!category) return
+    setAdded((current) => [...current, category])
+    setForm((current) => ({ ...current, category: category.slug }))
+    setNewCategory('')
+    setUnfinished(false)
+  }
+
   const usable = (categories.data ?? []).filter((category) => category.kind === 'BOTH' || category.kind === type)
+  const listed = new Set(usable.flatMap((category) => [category.slug, ...category.children.map((child) => child.slug)]))
   const hasFieldErrors = Object.keys(errors).length > 0
 
   return (
@@ -170,9 +189,50 @@ export function ListingForm({ type, listing, submitLabel, onSave }: Props) {
                 </optgroup>
               ),
             )}
+            {added
+              .filter((category) => !listed.has(category.slug))
+              .map((category) => (
+                <option key={category.slug} value={category.slug}>
+                  {category.name}
+                </option>
+              ))}
+            <option value={NEW_CATEGORY}>My category isn’t listed: add new…</option>
           </select>
           {errors.category && <p className="field-error">{errors.category}</p>}
+          {categories.error && <p className="field-error">{categories.error.message}</p>}
         </div>
+        {form.category === NEW_CATEGORY && (
+          <div className="new-category">
+            <FormField
+              label="New category name"
+              name="new-category"
+              value={newCategory}
+              onChange={(event) => setNewCategory(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return
+                event.preventDefault() // Enter adds the category instead of saving the listing
+                if (newCategory.trim() && !adding.submitting) void handleAddCategory()
+              }}
+              error={
+                adding.error
+                  ? (adding.error.fieldErrors.name ?? adding.error.message)
+                  : unfinished
+                    ? 'Add this category first, or choose one from the list.'
+                    : undefined
+              }
+              hint="Everyone on EBSE will see it, so keep it short and general, like “Pottery”."
+              maxLength={50}
+            />
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => void handleAddCategory()}
+              disabled={adding.submitting || !newCategory.trim()}
+            >
+              {adding.submitting ? 'Adding…' : 'Add category'}
+            </button>
+          </div>
+        )}
         <FormField
           label={isProduct ? 'Product name' : 'Service name'}
           name="title"

@@ -22,7 +22,9 @@ from .serializers import (
     ListingImageSerializer,
     ListingWriteSerializer,
     MyListingSerializer,
+    NewCategorySerializer,
     PointSerializer,
+    SubcategorySerializer,
 )
 
 
@@ -110,6 +112,23 @@ class CreatorListingView(APIView):
         listing = self.get_listing(listing.pk)  # re-read with details and images
         data = MyListingSerializer(listing, context={"request": self.request}).data
         return Response(data, status=status_code)
+
+
+class MyCategoriesView(CreatorListingView):
+    """Add a category that isn't in the list (200 if it already exists)."""
+
+    http_method_names = ["post", "options"]
+    throttle_scope = "category_create"
+
+    @extend_schema(request=NewCategorySerializer, responses={200: SubcategorySerializer, 201: SubcategorySerializer})
+    def post(self, request):
+        serializer = NewCategorySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        category, created = services.add_category(get_creator_profile(request.user), **serializer.validated_data)
+        return Response(
+            SubcategorySerializer(category).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
 
 
 class MyListingsView(CreatorListingView):

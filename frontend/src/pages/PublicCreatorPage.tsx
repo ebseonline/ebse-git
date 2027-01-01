@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { Avatar } from '../components/Avatar'
 import { ListingGrid } from '../components/ListingCard'
 import { PageLoader } from '../components/PageLoader'
+import { Photo } from '../components/Photo'
 import { VerifiedBadge } from '../components/VerifiedBadge'
 import { parseApiError } from '../services/errors'
 import { useAsync } from '../hooks/useAsync'
@@ -109,7 +110,12 @@ export function PublicCreatorPage() {
             {profile.portfolio.map((item) => (
               <li key={item.id}>
                 <a href={item.image} target="_blank" rel="noreferrer">
-                  <img src={item.thumbnail} alt={item.caption || `Work by ${profile.display_name}`} loading="lazy" />
+                  <Photo
+                    src={item.thumbnail}
+                    alt={item.caption || `Work by ${profile.display_name}`}
+                    loading="lazy"
+                    fallback={<span className="image-missing">Photo not available</span>}
+                  />
                 </a>
                 {item.caption && <p>{item.caption}</p>}
               </li>

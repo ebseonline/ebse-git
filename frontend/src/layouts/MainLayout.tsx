@@ -1,4 +1,5 @@
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 
 import logo from '../assets/brand/ebse-logo.png'
 
@@ -138,7 +139,17 @@ function Footer() {
   )
 }
 
+/** A new page starts at the top; Back and Forward keep the browser's own position. */
+function useScrollToTop() {
+  const { pathname } = useLocation()
+  const navigationType = useNavigationType()
+  useEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo(0, 0)
+  }, [pathname, navigationType])
+}
+
 export function MainLayout() {
+  useScrollToTop()
   return (
     <div className="app-shell">
       <Header />

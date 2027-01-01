@@ -598,6 +598,10 @@
   font-size: 1rem;
 }
 
+.new-category {
+  margin-bottom: 16px;
+}
+
 .explore-creators {
   margin-bottom: 32px;
 }
@@ -910,6 +914,18 @@
   border-radius: var(--radius-small);
   border: 1px solid var(--border);
   display: block;
+}
+
+.image-missing {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 12px;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--muted);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-small);
 }
 
 .image-actions {

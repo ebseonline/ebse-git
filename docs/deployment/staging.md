@@ -43,6 +43,14 @@ Values you now have:
 If `MEDIA_STORAGE=s3` and any of these is missing, the API refuses to start and names the
 missing variable. That is deliberate: it can't silently fall back to disk and lose images.
 
+Until `MEDIA_STORAGE=s3` is set, the deployed API refuses photo uploads ("Photo uploads aren't
+available right now"): Render's disk is wiped on every deploy and restart, and nothing serves
+files from it. Photos uploaded before the switch are gone; creators remove them and upload again.
+
+Every deploy runs `python manage.py check_media_storage`: it saves a tiny image, opens it at its
+public address and deletes it. Look for "OK: photos can be uploaded and opened." in the Render
+deploy log; otherwise it says what to fix. It never blocks the deploy.
+
 ### 1.2 Brevo (emails)
 
 Verification, password-reset and notification emails. Free plan: 300 emails a day.
@@ -155,6 +163,10 @@ credentials in `backend/.env`.
 ## 3. Verification checklist (do these on the staging URLs)
 
 API:
+- [ ] The web app says "Can't reach EBSE"? Render's free service sleeps after about 15 minutes
+      without visitors, and Render's edge can then answer the web app with a 429 browser check it
+      can't pass. Open `https://<render-host>/api/v1/health/` in a browser tab, wait for
+      `status: ok`, then reload the web app. A paid Render instance doesn't sleep.
 - [ ] `GET https://<render-host>/api/v1/health/` returns `status: ok`.
 - [ ] `GET https://<render-host>/api/v1/categories/` returns the 12 top-level categories.
 - [ ] `https://<render-host>/admin/` loads with styling and you can log in.
